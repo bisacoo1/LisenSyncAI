@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { getProgram } from '@/lib/syllabus'
 import { supabase } from '@/lib/supabase'
@@ -8,18 +8,73 @@ import { isCardDue, scheduleReview, type ReviewQuality } from '@/lib/srs'
 import { buildPracticeReviewQueue, updatePracticeReviewQueue, type PracticeReviewAttempt, type PracticeReviewQueueItem } from '@/lib/practiceReview'
 import { getStudyModeProgress, isStudyMode, parseCompletedStudyModes, studyModeProgressKey } from '@/lib/studyModeProgress'
 import { getEnumerationPromptCount } from '@/lib/practiceItemValidation'
+import { evaluateScientificExpression } from '@/lib/studyTools'
 import { prefetchMascotSpeech, readQuestionAloud, stopMascotVoice, warmupMascotVoice } from '@/lib/mascotVoice'
-import type { Flashcard, McqAnswer, McqQuestion, PracticeItem, PracticeType, SequenceAnswer, SequenceQuestion, DiagnosisAnswer, DiagnosisQuestion, EnumerationAnswer } from '@/types'
+import type { CalculationAnswer, CalculationQuestion, Flashcard, McqAnswer, McqQuestion, PracticeItem, PracticeType, SequenceAnswer, SequenceQuestion, DiagnosisAnswer, DiagnosisQuestion, EnumerationAnswer } from '@/types'
 import { AnimatedNumber, Card, CardHeader, CardContent, Button, Badge, Icon, EmptyState, Tabs, useToast, type TabItem } from '@/components/ui'
 import LevelUpCelebration from '@/components/LevelUpCelebration'
 import AiHelper from '@/components/AiHelper'
 import LiloSpeechPanel, { getAnswerFeedbackMessage } from '@/components/LiloSpeechPanel'
 import SavedStudyHint from '@/components/SavedStudyHint'
 
+function isPracticeMode(value: string): value is 'flashcards' | PracticeType {
+  return value === 'flashcards' || isStudyMode(value)
+}
+
+type RunnerReviewQuestion = {
+  q: string
+  options: string[]
+  answer: number
+  pearl: string
+  practiceItemId?: string
+  subject?: string
+  materialId?: string
+}
+
+type PracticeSessionItem = PracticeItem & {
+  runnerReview?: { sourcePracticeItemId?: string }
+}
+
+const RUNNER_REVIEW_ITEM_ID = 'rx-runner-review-question'
+
+function isRunnerReviewQuestion(value: unknown): value is RunnerReviewQuestion {
+  if (!value || typeof value !== 'object') return false
+  const question = value as Record<string, unknown>
+  return typeof question.q === 'string'
+    && question.q.trim().length > 0
+    && Array.isArray(question.options)
+    && question.options.length >= 2
+    && question.options.every(option => typeof option === 'string')
+    && Number.isInteger(question.answer)
+    && (question.answer as number) >= 0
+    && (question.answer as number) < question.options.length
+    && typeof question.pearl === 'string'
+    && (question.practiceItemId === undefined || typeof question.practiceItemId === 'string')
+    && (question.subject === undefined || typeof question.subject === 'string')
+    && (question.materialId === undefined || typeof question.materialId === 'string')
+}
+
+function formatCalculationValue(answer: CalculationAnswer): string {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: answer.precision,
+    maximumFractionDigits: answer.precision,
+    useGrouping: false,
+  }).format(answer.value)
+}
+
 export default function PracticePage() {
   const { profile, user, refreshProfile } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const runnerReviewQuestions = useMemo(() => {
+    if (!location.state || typeof location.state !== 'object') return []
+    const state = location.state as { rxRunnerQuestions?: unknown; rxRunnerQuestion?: unknown }
+    if (Array.isArray(state.rxRunnerQuestions)) {
+      return state.rxRunnerQuestions.filter(isRunnerReviewQuestion)
+    }
+    return isRunnerReviewQuestion(state.rxRunnerQuestion) ? [state.rxRunnerQuestion] : []
+  }, [location.state])
   const program = profile ? getProgram(profile.board_program) : null
   const [mode, setMode] = useState<'flashcards' | PracticeType>('mcq')
   const [subject, setSubject] = useState<string>('')
@@ -29,12 +84,15 @@ export default function PracticePage() {
   const [availableStudyModes, setAvailableStudyModes] = useState<string[] | null>(null)
   const [completedStudyModes, setCompletedStudyModes] = useState<string[]>([])
   const [studyModesUnavailable, setStudyModesUnavailable] = useState(false)
-  const [items, setItems] = useState<PracticeItem[]>([])
+  const [items, setItems] = useState<PracticeSessionItem[]>([])
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
   const [idx, setIdx] = useState(0)
   const [reveal, setReveal] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [diagInput, setDiagInput] = useState('')
+  const [calculationInput, setCalculationInput] = useState('')
+  const [calculationExpression, setCalculationExpression] = useState('')
+  const [calculationResult, setCalculationResult] = useState('')
   const [liloMuted, setLiloMuted] = useState(false)
   const [seqOrder, setSeqOrder] = useState<string[]>([])
   const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null)
@@ -49,6 +107,8 @@ export default function PracticePage() {
   const [sessionResults, setSessionResults] = useState<Record<string, boolean>>({})
   const [sessionCardRatings, setSessionCardRatings] = useState<Record<string, ReviewQuality>>({})
   const [leaderboardSessionId, setLeaderboardSessionId] = useState<string | null>(null)
+  const [sessionBonusPoints, setSessionBonusPoints] = useState<number | null>(null)
+  const [completingSetBonus, setCompletingSetBonus] = useState(false)
   const [loading, setLoading] = useState(false)
   const [reviewGate, setReviewGate] = useState<
     | { status: 'checking' | 'clear'; mode: 'flashcards' | PracticeType }
@@ -81,8 +141,8 @@ export default function PracticePage() {
     const qpMode = searchParams.get('mode')
     const qpSubject = searchParams.get('subject')
     if (qpSubject) setLoading(true)
-    if (qpMode && ['flashcards', 'mcq', 'diagnosis', 'sequence', 'enumeration', 'identification'].includes(qpMode)) {
-      setMode(qpMode as 'flashcards' | PracticeType)
+    if (qpMode && isPracticeMode(qpMode)) {
+      setMode(qpMode)
     } else {
       setMode('mcq')
     }
@@ -93,7 +153,7 @@ export default function PracticePage() {
   }, [searchParams])
 
   useEffect(() => {
-    if (!profile || mode === 'flashcards') {
+    if (!profile || mode === 'flashcards' || runnerReviewQuestions.length > 0) {
       setReviewGate({ status: 'clear', mode })
       return
     }
@@ -102,6 +162,7 @@ export default function PracticePage() {
     setReviewGate({ status: 'checking', mode })
     void supabase.from('flashcards').select('subject')
       .eq('user_id', profile.id)
+      .eq('study_track', profile.track || 'board')
       .lte('next_review_at', new Date().toISOString())
       .limit(1)
       .maybeSingle()
@@ -119,7 +180,7 @@ export default function PracticePage() {
       })
 
     return () => { active = false }
-  }, [profile?.id, mode, reviewGateRetry])
+  }, [profile?.id, mode, reviewGateRetry, runnerReviewQuestions])
 
   useEffect(() => {
     let cancelled = false
@@ -149,6 +210,7 @@ export default function PracticePage() {
         .from('user_subjects')
         .select('name')
         .eq('user_id', profileId)
+        .eq('study_track', profile?.track || 'board')
         .eq('id', material.subject_folder_id)
         .maybeSingle()
       if (cancelled) return
@@ -164,17 +226,17 @@ export default function PracticePage() {
   }, [profile?.id, materialId, folderLabelParam, addToast])
 
   useEffect(() => {
+    if (runnerReviewQuestions.length > 0) return
     const profileId = profile?.id
     const resumeSubject = searchParams.get('subject')?.trim()
     if (!profileId || !resumeSubject) return
 
     const params = new URLSearchParams(searchParams)
     const requestedMode = params.get('mode') || 'mcq'
-    const allowedModes = ['flashcards', 'mcq', 'diagnosis', 'sequence', 'enumeration', 'identification']
     const resumeStudy = {
       to: `/practice?${params.toString()}`,
       subject: resumeSubject,
-      mode: allowedModes.includes(requestedMode) ? requestedMode : 'mcq',
+      mode: isPracticeMode(requestedMode) ? requestedMode : 'mcq',
       folder: params.get('folder') || '',
       setTitle: materialInfo?.id === params.get('material') ? materialInfo.title : '',
     }
@@ -188,7 +250,7 @@ export default function PracticePage() {
         message: error instanceof Error ? error.message : 'Local storage is unavailable.',
       })
     }
-  }, [profile?.id, searchParams, materialInfo, addToast])
+  }, [profile?.id, searchParams, materialInfo, runnerReviewQuestions, addToast])
 
   useEffect(() => {
     const profileId = profile?.id
@@ -211,6 +273,12 @@ export default function PracticePage() {
   }, [profile?.id, materialId, subject, addToast])
 
   useEffect(() => {
+    if (runnerReviewQuestions.length > 0) {
+      setAvailableStudyModes(['mcq'])
+      setStudyModesUnavailable(false)
+      return
+    }
+
     const profileId = profile?.id
     if (!profileId || !subject) {
       setAvailableStudyModes(null)
@@ -227,9 +295,11 @@ export default function PracticePage() {
         let flashcardQuery = supabase.from('flashcards')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', profileId)
+          .eq('study_track', profile?.track || 'board')
         let practiceItemQuery = supabase.from('practice_items')
           .select('type')
           .eq('user_id', profileId)
+          .eq('study_track', profile?.track || 'board')
         if (materialId) {
           flashcardQuery = flashcardQuery.eq('material_id', materialId)
           practiceItemQuery = practiceItemQuery.eq('material_id', materialId)
@@ -262,9 +332,11 @@ export default function PracticePage() {
 
     void loadAvailableStudyModes()
     return () => { active = false }
-  }, [profile?.id, materialId, subject, addToast])
+  }, [profile?.id, materialId, subject, runnerReviewQuestions, addToast])
 
   useEffect(() => {
+    if (runnerReviewQuestions.length > 0) return
+
     const profileId = profile?.id
     const sessionLength = mode === 'flashcards' ? flashcards.length : items.length
     const unansweredCount = mode === 'flashcards'
@@ -297,7 +369,7 @@ export default function PracticePage() {
     }
   }, [
     profile?.id, subject, materialId, mode, idx, loading, reviewFilter, reviewGate.status, reviewGate.mode,
-    flashcards, items, sessionCardRatings, sessionResults, addToast,
+    flashcards, items, sessionCardRatings, sessionResults, runnerReviewQuestions, addToast,
   ])
 
   useEffect(() => {
@@ -305,17 +377,78 @@ export default function PracticePage() {
     load()
     return () => { loadRequest.current += 1 }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, subject, mode, materialId, reviewFilter, reviewGate.status])
+  }, [profile?.id, subject, mode, materialId, reviewFilter, reviewGate.status, runnerReviewQuestions])
 
   async function load() {
     if (!profile || (mode !== 'flashcards' && (reviewGate.status !== 'clear' || reviewGate.mode !== mode))) return
     const request = ++loadRequest.current
-    setLoading(true); setIdx(0); setReveal(false); setFeedback(null); setSelected(null); setDiagInput('')
+    setLoading(true); setIdx(0); setReveal(false); setFeedback(null); setSelected(null); setDiagInput(''); setCalculationInput('')
     setLeaderboardSessionId(null)
+    setSessionBonusPoints(null)
+    setCompletingSetBonus(false)
+    leaderboardCompletionSubmitted.current = null
     setReviewQueue([]); setSessionResults({}); setSessionCardRatings({})
     setReviewQueueUnavailable(false)
+    if (runnerReviewQuestions.length > 0 && mode === 'mcq') {
+      const reviewItems: PracticeSessionItem[] = []
+      for (const [index, question] of runnerReviewQuestions.entries()) {
+        let savedItem: PracticeItem | null = null
+        if (question.practiceItemId) {
+          const { data, error } = await supabase.from('practice_items')
+            .select('*')
+            .eq('user_id', profile.id)
+            .eq('id', question.practiceItemId)
+            .maybeSingle()
+          if (request !== loadRequest.current) return
+          if (error) {
+            addToast({ type: 'error', title: 'Could not load the saved question', message: error.message })
+          } else {
+            savedItem = data as PracticeItem | null
+          }
+        }
+
+        const reviewItem = savedItem || {
+          id: `${RUNNER_REVIEW_ITEM_ID}-${index}`,
+          user_id: profile.id,
+          material_id: question.materialId || null,
+          board_program: profile.board_program,
+          subject: question.subject || subject,
+          type: 'mcq',
+          question: { stem: question.q, options: question.options },
+          answer: { correctIndex: question.answer },
+          rationale: question.pearl || null,
+        }
+        reviewItems.push({
+          ...reviewItem,
+          id: `${RUNNER_REVIEW_ITEM_ID}-${index}`,
+          runnerReview: { sourcePracticeItemId: savedItem?.id },
+        })
+      }
+      if (request !== loadRequest.current) return
+      setItems(reviewItems)
+      setFlashcards([])
+
+      const savedItemIds = [...new Set(reviewItems.flatMap(item =>
+        item.runnerReview?.sourcePracticeItemId ? [item.runnerReview.sourcePracticeItemId] : []
+      ))]
+      if (savedItemIds.length > 0) {
+        const { data: sessionId, error: sessionError } = await supabase.rpc('start_practice_session', {
+          p_practice_item_ids: savedItemIds,
+        })
+        if (request !== loadRequest.current) return
+        if (sessionError) {
+          addToast({ type: 'warning', title: 'Set bonus unavailable', message: sessionError.message })
+        } else if (typeof sessionId === 'string') {
+          setLeaderboardSessionId(sessionId)
+        }
+      }
+
+      setLoading(false)
+      return
+    }
+
     if (mode === 'flashcards') {
-      let query = supabase.from('flashcards').select('*').eq('user_id', profile.id).eq('subject', subject)
+      let query = supabase.from('flashcards').select('*').eq('user_id', profile.id).eq('subject', subject).eq('study_track', profile.track || 'board')
       if (materialId) query = query.eq('material_id', materialId)
       const { data } = await query.order('next_review_at', { ascending: true, nullsFirst: true }).limit(50)
       if (request !== loadRequest.current) return
@@ -326,6 +459,7 @@ export default function PracticePage() {
         .from('attempts')
         .select('practice_item_id,is_correct,created_at')
         .eq('user_id', profile.id)
+        .eq('study_track', profile.track || 'board')
         .eq('subject', subject)
         .eq('type', mode)
         .not('practice_item_id', 'is', null)
@@ -383,7 +517,7 @@ export default function PracticePage() {
         return
       }
 
-      let query = supabase.from('practice_items').select('*').eq('user_id', profile.id).eq('subject', subject).eq('type', mode)
+      let query = supabase.from('practice_items').select('*').eq('user_id', profile.id).eq('subject', subject).eq('study_track', profile.track || 'board').eq('type', mode)
       if (materialId) query = query.eq('material_id', materialId)
       if (reviewItems) query = query.in('id', reviewItems.map(item => item.practice_item_id))
       const { data, error } = await query.limit(reviewItems ? 1000 : 50)
@@ -403,7 +537,7 @@ export default function PracticePage() {
       }
       setItems(list)
       setFlashcards([])
-      if (['mcq', 'identification', 'enumeration'].includes(mode) && list.length > 0) {
+      if (['mcq', 'identification', 'enumeration', 'calculation'].includes(mode) && list.length > 0) {
         const { data: sessionId, error: sessionError } = await supabase.rpc('start_practice_session', {
           p_practice_item_ids: list.map(item => item.id),
         })
@@ -444,37 +578,43 @@ export default function PracticePage() {
       || loading
       || idx < items.length
       || items.length === 0
-      || !['mcq', 'identification', 'enumeration'].includes(mode)
+      || !['mcq', 'identification', 'enumeration', 'calculation'].includes(mode)
       || !items.every(item => sessionResults[item.id] !== undefined)
       || leaderboardCompletionSubmitted.current === leaderboardSessionId
     ) return
 
     leaderboardCompletionSubmitted.current = leaderboardSessionId
+    setCompletingSetBonus(true)
     void (async () => {
-      const { data, error } = await supabase.rpc('complete_practice_session', {
-        p_session_id: leaderboardSessionId,
-      })
-      if (error) {
-        if (leaderboardCompletionSubmitted.current === leaderboardSessionId) {
-          leaderboardCompletionSubmitted.current = null
-        }
-        addToast({ type: 'error', title: 'Could not complete practice set', message: error.message })
-        return
-      }
-      const result = Array.isArray(data) ? data[0] : data
-      if (!result) {
-        if (leaderboardCompletionSubmitted.current === leaderboardSessionId) {
-          leaderboardCompletionSubmitted.current = null
-        }
-        addToast({ type: 'error', title: 'Could not complete practice set', message: 'The set completion returned no result.' })
-        return
-      }
-      if (result.bonus_awarded) {
-        addToast({
-          type: 'success',
-          title: '+20 leaderboard points',
-          message: `Set completed with ${result.score}% accuracy.`,
+      try {
+        const { data, error } = await supabase.rpc('complete_practice_session', {
+          p_session_id: leaderboardSessionId,
         })
+        if (leaderboardCompletionSubmitted.current !== leaderboardSessionId) return
+        if (error) {
+          leaderboardCompletionSubmitted.current = null
+          addToast({ type: 'error', title: 'Could not complete practice set', message: error.message })
+          return
+        }
+        const result = Array.isArray(data) ? data[0] : data
+        if (!result) {
+          leaderboardCompletionSubmitted.current = null
+          addToast({ type: 'error', title: 'Could not complete practice set', message: 'The set completion returned no result.' })
+          return
+        }
+        const pointsAwarded = Number(result.points_awarded)
+        if (result.bonus_awarded && pointsAwarded > 0) {
+          setSessionBonusPoints(pointsAwarded)
+          addToast({
+            type: 'success',
+            title: `+${pointsAwarded} leaderboard points`,
+            message: `Set completed with ${result.score}% accuracy.`,
+          })
+        }
+      } finally {
+        if (leaderboardCompletionSubmitted.current === leaderboardSessionId) {
+          setCompletingSetBonus(false)
+        }
       }
     })()
   }, [leaderboardSessionId, loading, idx, items, mode, sessionResults, addToast])
@@ -553,10 +693,19 @@ export default function PracticePage() {
     const it = items[idx]
     if (!it || !user || !profile || !program || attemptSubmitting.current) return null
     stopMascotVoice()
+    if (it.runnerReview && !it.runnerReview.sourcePracticeItemId) {
+      const selectedIndex = typeof response === 'object' && response !== null
+        ? (response as { selected?: unknown }).selected
+        : undefined
+      if (!Number.isInteger(selectedIndex)) return null
+      const correct = selectedIndex === (it.answer as McqAnswer).correctIndex
+      setSessionResults(previous => ({ ...previous, [it.id]: correct }))
+      return correct
+    }
     attemptSubmitting.current = true
     try {
       const { data, error } = await supabase.rpc('record_practice_attempt', {
-        p_practice_item_id: it.id,
+        p_practice_item_id: it.runnerReview?.sourcePracticeItemId || it.id,
         p_response: response,
         p_session_id: leaderboardSessionId,
       })
@@ -631,7 +780,7 @@ export default function PracticePage() {
       setRationaleSpeaking(false)
       addToast({
         type: 'error',
-        title: 'Lilo could not speak',
+        title: 'Dr. Hoot could not speak',
         message: error instanceof Error ? error.message : 'Speech playback failed.',
       })
     })
@@ -694,6 +843,13 @@ export default function PracticePage() {
     setFeedback({ correct, text: current.rationale || '' })
   }
 
+  async function submitCalculation() {
+    if (!current || !calculationInput.trim() || !Number.isFinite(Number(calculationInput))) return
+    const correct = await recordAttempt({ value: Number(calculationInput) })
+    if (correct === null) return
+    setFeedback({ correct, text: current.rationale || '' })
+  }
+
   function updateEnumerationAnswer(index: number, value: string) {
     setDiagInput(previous => {
       const answers = previous.split('\n')
@@ -713,6 +869,14 @@ export default function PracticePage() {
         ? `\nCorrect answer: ${String.fromCharCode(65 + a.correctIndex)} — ${q.options[a.correctIndex]}\nRationale: ${it.rationale || 'none'}`
         : ''
       return `${subj}\nQuestion: ${q.stem}\nOptions:\n${q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}${answer}`
+    }
+    if (mode === 'calculation') {
+      const q = it.question as CalculationQuestion
+      const a = it.answer as CalculationAnswer
+      const answer = includeAnswer
+        ? `\nExpected answer: ${formatCalculationValue(a)} ${q.resultUnit}\nFormula: ${q.formula}\nRationale: ${it.rationale || 'none'}`
+        : ''
+      return `${subj}\nQuestion: ${q.stem}${answer}`
     }
     if (mode === 'diagnosis') {
       const q = it.question as DiagnosisQuestion
@@ -765,6 +929,9 @@ export default function PracticePage() {
       const answer = current.answer as EnumerationAnswer
       return answer.items || []
     }
+    if (mode === 'calculation') {
+      return [String((current.answer as CalculationAnswer).value)]
+    }
     return []
   }
 
@@ -798,6 +965,7 @@ export default function PracticePage() {
 
   function practiceItemSpeechText(item: PracticeItem): string {
     if (item.type === 'mcq') return (item.question as McqQuestion).stem
+    if (item.type === 'calculation') return (item.question as CalculationQuestion).stem
     if (item.type === 'sequence') {
       const question = item.question as SequenceQuestion
       return [question.prompt, `Items: ${question.items.join(', ')}.`].filter(Boolean).join(' ')
@@ -834,6 +1002,11 @@ export default function PracticePage() {
 
     if (mode === 'enumeration') {
       return ((current.answer as EnumerationAnswer).items || []).join(', ')
+    }
+    if (mode === 'calculation') {
+      const question = current.question as CalculationQuestion
+      const answer = current.answer as CalculationAnswer
+      return `${formatCalculationValue(answer)} ${question.resultUnit}`
     }
 
     return (current.answer as DiagnosisAnswer).expected
@@ -890,7 +1063,37 @@ export default function PracticePage() {
     stopMascotVoice()
     setNextQuestionToken(token => token + 1)
     setIdx(i => i + 1)
-    setReveal(false); setSelected(null); setDiagInput(''); setFeedback(null)
+    setReveal(false); setSelected(null); setDiagInput(''); setCalculationInput(''); setCalculationExpression(''); setCalculationResult(''); setFeedback(null)
+  }
+
+  function appendCalculationKey(key: string) {
+    if (key === 'C') {
+      setCalculationExpression('')
+      setCalculationResult('')
+      return
+    }
+    if (key === 'back') {
+      setCalculationExpression(value => value.slice(0, -1))
+      setCalculationResult('')
+      return
+    }
+    setCalculationExpression(value => value + key)
+    setCalculationResult('')
+  }
+
+  function calculateInlineExpression() {
+    if (!calculationExpression.trim()) return
+    try {
+      const value = evaluateScientificExpression(calculationExpression)
+      setCalculationResult(new Intl.NumberFormat('en-US', { maximumFractionDigits: 8, useGrouping: false }).format(value))
+    } catch (error) {
+      setCalculationResult(error instanceof Error ? error.message : 'Invalid expression')
+    }
+  }
+
+  function useCalculationResult() {
+    if (!calculationResult || !Number.isFinite(Number(calculationResult))) return
+    setCalculationInput(calculationResult)
   }
 
   if (!profile || !program) return null
@@ -898,17 +1101,19 @@ export default function PracticePage() {
   const empty = !subject || (mode === 'flashcards' ? flashcards.length === 0 : items.length === 0)
   const done = Boolean(subject) && (mode === 'flashcards' ? idx >= flashcards.length : idx >= items.length)
 
-  const modeTabs: TabItem[] = isCourse ? [
+  const modeTabs: TabItem[] = (isCourse ? [
     { value: 'flashcards', label: 'Flashcards', icon: 'book-open' },
     { value: 'mcq', label: 'Multiple Choice', icon: 'file-text' },
+    { value: 'calculation', label: 'Calculations', icon: 'calculator' },
     { value: 'enumeration', label: 'Enumeration', icon: 'list-checks' },
     { value: 'identification', label: 'Identification', icon: 'search' },
   ] : [
     { value: 'flashcards', label: 'Flashcards', icon: 'book-open' },
     { value: 'mcq', label: 'MCQ', icon: 'file-text' },
+    { value: 'calculation', label: 'Calculations', icon: 'calculator' },
     { value: 'diagnosis', label: 'Diagnosis', icon: 'brain' },
     { value: 'sequence', label: 'Sequence', icon: 'chevron-up-down' },
-  ]
+  ]).filter(tab => runnerReviewQuestions.length === 0 || tab.value === 'mcq')
   const sessionLength = mode === 'flashcards' ? flashcards.length : items.length
   const sessionProgress = sessionLength ? Math.round(((idx + 1) / sessionLength) * 100) : 0
   const sessionLabel = mode === 'flashcards' ? 'Card' : 'Question'
@@ -919,6 +1124,12 @@ export default function PracticePage() {
   const incorrectQuestionCount = answeredQuestionCount - correctQuestionCount
   const ratedCardCount = Object.keys(sessionCardRatings).length
   const againCardCount = Object.values(sessionCardRatings).filter(quality => quality === 'again').length
+  const hardCardCount = Object.values(sessionCardRatings).filter(quality => quality === 'hard').length
+  const recalledCardCount = Object.values(sessionCardRatings).filter(quality => quality === 'good').length
+  const instantCardCount = Object.values(sessionCardRatings).filter(quality => quality === 'easy').length
+  const weakFlashcards = flashcards.filter(card =>
+    sessionCardRatings[card.id] === 'again' || sessionCardRatings[card.id] === 'hard'
+  )
   const unansweredCount = mode === 'flashcards'
     ? Math.max(flashcards.length - ratedCardCount, 0)
     : Math.max(items.length - answeredQuestionCount, 0)
@@ -936,8 +1147,9 @@ export default function PracticePage() {
   const selectedModeLabel = modeTabs.find(tab => tab.value === mode)?.label || 'Study mode'
   const displaySubject = folderSubject || subject
   const modeDescriptions: Partial<Record<'flashcards' | PracticeType, string>> = {
-    flashcards: 'Recall the answer first, then rate how well you remembered it.',
+    flashcards: 'Answer from memory, then rate your recall.',
     mcq: 'Choose the best answer and review the rationale after each question.',
+    calculation: 'Solve the problem, then review the formula and worked solution.',
     diagnosis: 'Work through a clinical case and identify the key concept.',
     sequence: 'Arrange clinical or procedural steps in the correct order.',
     enumeration: 'Recall the complete list from memory.',
@@ -954,12 +1166,11 @@ export default function PracticePage() {
           Change reviewer
         </Button>
         <div className="practice-focus-title">
-          <span>FOCUSED STUDY</span>
           <h1>Study mode</h1>
         </div>
       </header>
 
-      <Card variant="elevated" className="practice-controls-card">
+      <Card variant="elevated" padding="none" className="practice-controls-card">
         <CardContent className="practice-controls-content">
           <div className="practice-controls-grid">
             <div className="practice-mode-control">
@@ -1150,74 +1361,353 @@ export default function PracticePage() {
         </Card>
       )}
 
-      {!loading && !empty && done && (
-        <Card variant="outlined" style={{ borderColor: 'var(--success-border)', background: 'var(--success-bg)' }}>
-          <CardContent className="practice-session-complete">
-            <Icon name="check-circle" size={48} style={{ color: 'var(--success)', marginBottom: 12 }} />
-            <h3>{reviewFilter ? 'Review Session Complete' : 'Session Complete'}</h3>
-            {!reviewFilter && (
-              <p>
-                {allAvailableModesComplete
-                  ? 'You’ve completed all available study modes for this reviewer. Nice work!'
-                  : canTryAnotherMode
-                    ? 'Great work! Try another mode with this reviewer.'
-                    : 'Great work on this study session.'}
-              </p>
-            )}
-            {mode === 'flashcards' ? (
-              <>
-                <p>{ratedCardCount} of {sessionLength} cards rated · {againCardCount} marked “Again” · {unansweredCount} skipped</p>
-                <div className="practice-session-summary practice-session-summary--cards" role="group" aria-label="Flashcard session summary">
-                  <div><strong>{ratedCardCount}</strong><span>Cards rated</span></div>
-                  <div><strong>{againCardCount}</strong><span>Need another review</span></div>
-                  <div><strong>{unansweredCount}</strong><span>Skipped</span></div>
-                </div>
-              </>
-            ) : (
-              <>
-                <p>{answeredQuestionCount} of {sessionLength} questions answered · {incorrectQuestionCount} missed · {unansweredCount} unanswered</p>
-                <div className="practice-session-summary" role="group" aria-label="Practice session summary">
-                  <div><strong>{correctQuestionCount}</strong><span>Correct</span></div>
-                  <div><strong>{incorrectQuestionCount}</strong><span>Missed</span></div>
-                  <div><strong>{unansweredCount}</strong><span>Unanswered</span></div>
-                  <div><strong>{sessionAccuracy}%</strong><span>Accuracy</span></div>
-                </div>
-                {leaderboardSessionId && (
-                  <p className="practice-session-review-status">
-                    Earn a +20-point set bonus by answering every question with at least 75% accuracy.
-                  </p>
+      {!loading && !empty && done && (() => {
+        const isFlashcards = mode === 'flashcards'
+        const strongRecallCount = recalledCardCount + instantCardCount
+        const flashcardRecallPercent = ratedCardCount > 0
+          ? Math.round((strongRecallCount / ratedCardCount) * 100)
+          : 0
+        const displayScorePercent = isFlashcards ? flashcardRecallPercent : sessionAccuracy
+        const completionTier = isFlashcards
+          ? unansweredCount === 0 && againCardCount === 0 && hardCardCount === 0 && ratedCardCount > 0
+            ? 'perfect'
+            : flashcardRecallPercent >= 75
+              ? 'passed'
+              : 'building'
+          : unansweredCount === 0 && sessionAccuracy === 100 && sessionLength > 0
+            ? 'perfect'
+            : sessionAccuracy >= 75
+              ? 'passed'
+              : 'building'
+        const hasEarnedReward = isFlashcards
+          ? completionTier === 'perfect'
+          : sessionBonusPoints !== null || completionTier === 'perfect'
+        const subjectLabel = materialInfo?.title || displaySubject
+        const completionHeadline = isFlashcards
+          ? completionTier === 'perfect'
+            ? sessionLength === 1
+              ? 'Card recalled'
+              : `All ${sessionLength} cards recalled`
+            : 'Flashcards complete'
+          : reviewFilter
+            ? incorrectQuestionCount === 0 && unansweredCount === 0
+              ? 'Review queue cleared'
+              : 'Review round finished'
+            : completionTier === 'perfect'
+              ? sessionLength === 1
+                ? 'Question answered right'
+                : `All ${sessionLength} questions right`
+              : `${selectedModeLabel} complete`
+        const completionSummary = isFlashcards
+          ? allAvailableModesComplete
+            ? `Every study mode for ${subjectLabel} is complete.`
+            : completionTier === 'perfect'
+              ? `All ${sessionLength} ${sessionLength === 1 ? 'card' : 'cards'} rated Recalled or Instant on ${subjectLabel}.`
+              : ratedCardCount === 0
+                ? `You skipped all ${sessionLength} ${sessionLength === 1 ? 'card' : 'cards'} in this deck.`
+                : weakFlashcards.length > 0
+                  ? `${strongRecallCount} of ${ratedCardCount} recalled cleanly — ${weakFlashcards.length} ${weakFlashcards.length === 1 ? 'card needs' : 'cards need'} another pass.`
+                  : unansweredCount > 0
+                    ? `${ratedCardCount} of ${sessionLength} rated cleanly; ${unansweredCount} skipped.`
+                    : `Your spaced-review schedule is updated for ${subjectLabel}.`
+          : reviewFilter
+            ? incorrectQuestionCount === 0 && unansweredCount === 0
+              ? `All ${sessionLength} missed ${sessionLength === 1 ? 'item' : 'items'} answered correctly.`
+              : `${correctQuestionCount} of ${sessionLength} right. ${incorrectQuestionCount === 1 ? 'The missed item stays' : 'Missed items stay'} in your queue until cleared.`
+            : allAvailableModesComplete
+              ? `Every study mode for ${subjectLabel} is complete.`
+              : completionTier === 'perfect'
+                ? `Full accuracy on ${subjectLabel}.`
+                : completionTier === 'passed'
+                  ? `You hit the 75% target with ${correctQuestionCount} of ${sessionLength} right.`
+                  : answeredQuestionCount === 0
+                    ? 'No questions were answered in this session.'
+                    : `You got ${correctQuestionCount} of ${sessionLength} right — ${75 - sessionAccuracy}% short of the 75% target.`
+
+        return (
+          <Card
+            variant="outlined"
+            padding="none"
+            className="practice-completion-card"
+            data-tier={completionTier}
+            data-awarded={hasEarnedReward ? 'true' : undefined}
+          >
+            <CardContent className="practice-session-complete">
+              <div className={`practice-award-crest practice-award-crest--${hasEarnedReward ? 'awarded' : completionTier}`} aria-hidden="true">
+                <svg className="practice-award-ring" viewBox="0 0 80 80" fill="none">
+                  <circle className="practice-award-ring-outer" cx="40" cy="40" r="36" />
+                  <circle className="practice-award-ring-inner" cx="40" cy="40" r="30" />
+                  {Array.from({ length: 12 }, (_, tickIndex) => (
+                    <line
+                      key={tickIndex}
+                      className="practice-award-ring-tick"
+                      x1="40"
+                      y1="3"
+                      x2="40"
+                      y2="7"
+                      transform={`rotate(${tickIndex * 30} 40 40)`}
+                    />
+                  ))}
+                </svg>
+                {hasEarnedReward && (
+                  <div className="practice-award-sparks">
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                  </div>
                 )}
-              </>
-            )}
-            {mode !== 'flashcards' && reviewQueue.length > 0 && (
-              <p className="practice-session-review-status">
-                {reviewQueue.length} missed {reviewQueue.length === 1 ? 'question remains' : 'questions remain'} in your review queue
-                {dueReviewCount > 0 ? `; ${dueReviewCount} due now.` : '.'}
-              </p>
-            )}
-            <div style={{ marginTop: 16, display: 'flex', gap: 8, justifyContent: 'center' }}>
-              {reviewFilter ? (
-                <Button variant="primary" leftIcon="rotate-ccw" onClick={load}>Practice Again</Button>
-              ) : canTryAnotherMode ? (
-                <Button variant="primary" rightIcon="arrow-right" onClick={tryAnotherMode}>Try another mode</Button>
-              ) : null}
-              {mode !== 'flashcards' && reviewQueue.length > 0 && (
-                <>
+                <span className="practice-award-medallion">
+                  <Icon
+                    name={hasEarnedReward ? 'trophy' : completionTier === 'passed' ? 'check-circle' : isFlashcards ? 'book-open' : 'target'}
+                    size={20}
+                  />
+                </span>
+              </div>
+
+              <h2 className="practice-completion-heading">{completionHeadline}</h2>
+
+              <div className="practice-completion-meta">
+                <Badge variant={completionTier === 'building' ? 'primary' : 'success'} size="sm">
+                  {displaySubject} · {selectedModeLabel}
+                </Badge>
+                {materialInfo?.title && (
+                  <Badge variant="default" size="sm">{materialInfo.title}</Badge>
+                )}
+                {reviewFilter && (
+                  <Badge variant="warning" size="sm">
+                    {reviewFilter === 'due' ? 'Due review' : 'Missed review'}
+                  </Badge>
+                )}
+              </div>
+
+              <p className="practice-completion-lead">{completionSummary}</p>
+
+              <section className="practice-score-showcase" aria-label="Session results">
+                <div className="practice-score-hero">
+                  <div className="practice-score-readout">
+                    <strong className={`practice-score-percent is-${completionTier}`}>
+                      <AnimatedNumber value={displayScorePercent} suffix="%" duration={780} />
+                    </strong>
+                    <span className="practice-score-ratio">
+                      {isFlashcards
+                        ? ratedCardCount > 0
+                          ? `${strongRecallCount} / ${ratedCardCount} recalled`
+                          : `0 / ${sessionLength} rated`
+                        : `${correctQuestionCount} / ${sessionLength} correct`}
+                    </span>
+                  </div>
+                  <div
+                    className="practice-accuracy-meter"
+                    role="progressbar"
+                    aria-label={isFlashcards ? 'Flashcard recall rate' : 'Session accuracy'}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={displayScorePercent}
+                  >
+                    <div className="practice-accuracy-track">
+                      <span
+                        className={`practice-accuracy-fill is-${completionTier}`}
+                        style={{ width: `${Math.min(100, Math.max(0, displayScorePercent))}%` }}
+                      />
+                      <span
+                        className={`practice-accuracy-target${displayScorePercent >= 75 ? ' is-cleared' : ''}`}
+                        style={{ left: '75%' }}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div className="practice-accuracy-scale" aria-hidden="true">
+                      <span>0%</span>
+                      <span className={`practice-accuracy-target-label${displayScorePercent >= 75 ? ' is-cleared' : ''}`}>
+                        75% target
+                      </span>
+                      <span>100%</span>
+                    </div>
+                  </div>
+                </div>
+
+                {isFlashcards ? (
+                  <div
+                    className="practice-completion-breakdown practice-completion-breakdown--flashcards"
+                    role="group"
+                    aria-label="Flashcard rating breakdown"
+                  >
+                    <div className={`practice-breakdown-stat${againCardCount > 0 ? ' is-missed' : ''}`}>
+                      <strong>{againCardCount}</strong>
+                      <span>Forgot</span>
+                    </div>
+                    <div className={`practice-breakdown-stat${hardCardCount > 0 ? ' is-struggled' : ''}`}>
+                      <strong>{hardCardCount}</strong>
+                      <span>Struggled</span>
+                    </div>
+                    <div className={`practice-breakdown-stat${recalledCardCount > 0 ? ' is-correct' : ''}`}>
+                      <strong>{recalledCardCount}</strong>
+                      <span>Recalled</span>
+                    </div>
+                    <div className={`practice-breakdown-stat${instantCardCount > 0 ? ' is-instant' : ''}`}>
+                      <strong>{instantCardCount}</strong>
+                      <span>Instant</span>
+                    </div>
+                    {unansweredCount > 0 && (
+                      <div className="practice-breakdown-stat">
+                        <strong>{unansweredCount}</strong>
+                        <span>Skipped</span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="practice-completion-breakdown" role="group" aria-label="Answer breakdown">
+                    <div className="practice-breakdown-stat is-correct">
+                      <strong>{correctQuestionCount}</strong>
+                      <span>Correct</span>
+                    </div>
+                    <div className={`practice-breakdown-stat${incorrectQuestionCount > 0 ? ' is-missed' : ''}`}>
+                      <strong>{incorrectQuestionCount}</strong>
+                      <span>Missed</span>
+                    </div>
+                    {unansweredCount > 0 ? (
+                      <div className="practice-breakdown-stat">
+                        <strong>{unansweredCount}</strong>
+                        <span>Unanswered</span>
+                      </div>
+                    ) : (
+                      <div className="practice-breakdown-stat">
+                        <strong>{sessionLength}</strong>
+                        <span>Questions</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {(isFlashcards
+                ? (completionTier === 'perfect' || (!reviewFilter && allAvailableModesComplete))
+                : (leaderboardSessionId || (!reviewFilter && allAvailableModesComplete))) && (
+                <div className="practice-award-rewards">
+                  {isFlashcards && completionTier === 'perfect' && (
+                    <div className="practice-award-plaque" role="status">
+                      <span className="practice-award-plaque-icon" aria-hidden="true">
+                        <Icon name="trophy" size={18} />
+                      </span>
+                      <div className="practice-award-plaque-copy">
+                        <strong>Deck cleared cleanly</strong>
+                        <span>
+                          {instantCardCount === sessionLength
+                            ? 'Every card answered on sight'
+                            : `${instantCardCount} instant · ${recalledCardCount} recalled`}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isFlashcards && leaderboardSessionId && (
+                    sessionBonusPoints !== null ? (
+                      <div className="practice-award-plaque" role="status">
+                        <span className="practice-award-plaque-icon" aria-hidden="true">
+                          <Icon name="trophy" size={18} />
+                        </span>
+                        <div className="practice-award-plaque-copy">
+                          <strong>
+                            +<AnimatedNumber value={sessionBonusPoints} duration={650} delay={150} /> leaderboard points
+                          </strong>
+                          <span>Full-set accuracy bonus (75%+)</span>
+                        </div>
+                      </div>
+                    ) : completingSetBonus ? (
+                      <p className="practice-session-review-status" role="status">Checking set bonus…</p>
+                    ) : unansweredCount > 0 ? (
+                      <p className="practice-session-bonus-note">
+                        Answer every question with 75%+ accuracy to unlock the +20-point set bonus.
+                      </p>
+                    ) : sessionAccuracy < 75 ? (
+                      <p className="practice-session-bonus-note">
+                        Reach 75% on a full set for the +20-point bonus ({75 - sessionAccuracy}% away this round).
+                      </p>
+                    ) : null
+                  )}
+
+                  {!reviewFilter && allAvailableModesComplete && (
+                    <div className="practice-mode-milestone" role="status">
+                      <Icon name="star" size={16} aria-hidden="true" />
+                      <span>All study modes finished for {displaySubject}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isFlashcards && weakFlashcards.length > 0 && (
+                <section className="practice-weak-card-recommendations" aria-labelledby="practice-weak-card-heading">
+                  <h3 id="practice-weak-card-heading">Cards to revisit ({weakFlashcards.length})</h3>
+                  <ul className="practice-weak-card-list">
+                    {weakFlashcards.slice(0, 4).map(card => (
+                      <li key={card.id}>
+                        <span className={sessionCardRatings[card.id] === 'again' ? 'is-forgotten' : 'is-struggled'}>
+                          {sessionCardRatings[card.id] === 'again' ? 'Forgot' : 'Struggled'}
+                        </span>
+                        <p>{card.front}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {weakFlashcards.length > 4 && (
+                    <p className="practice-weak-card-more">+{weakFlashcards.length - 4} more in this deck.</p>
+                  )}
+                </section>
+              )}
+
+              {isFlashcards && weakFlashcards.length === 0 && unansweredCount > 0 && (
+                <p className="practice-session-review-status">
+                  Finish the {unansweredCount} skipped {unansweredCount === 1 ? 'card' : 'cards'} to rate the full deck.
+                </p>
+              )}
+
+              {!isFlashcards && reviewQueue.length > 0 && (
+                <p className="practice-session-review-status">
+                  {reviewQueue.length} missed {reviewQueue.length === 1 ? 'question' : 'questions'} queued for review
+                  {dueReviewCount > 0 ? ` — ${dueReviewCount} due now.` : '.'}
+                </p>
+              )}
+
+              <div className="practice-session-complete-actions">
+                {reviewFilter ? (
+                  <Button variant="primary" leftIcon="rotate-ccw" onClick={load}>Practice again</Button>
+                ) : canTryAnotherMode ? (
+                  <Button variant="primary" rightIcon="arrow-right" onClick={tryAnotherMode}>Try another mode</Button>
+                ) : !isFlashcards && reviewQueue.length > 0 ? (
+                  <Button variant="primary" onClick={() => openReviewQueue('all')}>
+                    Review missed now ({reviewQueue.length})
+                  </Button>
+                ) : (
+                  <Button variant="primary" onClick={browseReviewers}>Choose another reviewer</Button>
+                )}
+
+                {!reviewFilter && (
+                  <Button variant="outline" leftIcon="rotate-ccw" onClick={load}>
+                    Practice again
+                  </Button>
+                )}
+
+                {!isFlashcards && reviewQueue.length > 0 && (reviewFilter || canTryAnotherMode) && (
                   <Button variant="secondary" onClick={() => openReviewQueue('all')}>
                     Review missed now ({reviewQueue.length})
                   </Button>
-                  {dueReviewCount > 0 && (
-                    <Button variant="outline" onClick={() => openReviewQueue('due')}>
-                      Review due ({dueReviewCount})
-                    </Button>
-                  )}
-                </>
-              )}
-              <Button variant="secondary" onClick={browseReviewers}>Choose another reviewer</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                )}
+
+                {!isFlashcards && dueReviewCount > 0 && (
+                  <Button variant="outline" onClick={() => openReviewQueue('due')}>
+                    Review due ({dueReviewCount})
+                  </Button>
+                )}
+
+                {(reviewFilter || canTryAnotherMode || (!isFlashcards && reviewQueue.length > 0)) && (
+                  <Button variant="secondary" onClick={browseReviewers}>Choose another reviewer</Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {/* Flashcards Mode */}
       {!loading && !empty && !done && mode === 'flashcards' && currentCard && (
@@ -1236,32 +1726,31 @@ export default function PracticePage() {
             </div>
             <div className={`practice-flashcard${reveal ? ' is-revealed' : ''}`}>
               <Icon name={reveal ? 'sparkles' : 'help-circle'} size={30} aria-hidden="true" />
-              <div className="practice-flashcard-label">{reveal ? 'Answer' : 'Prompt'}</div>
+              <div className="practice-flashcard-label">{reveal ? 'Answer' : 'Question'}</div>
               <p className="practice-flashcard-text">{reveal ? currentCard.back : currentCard.front}</p>
-              {!reveal && <p className="practice-flashcard-hint">Try to recall the answer, then reveal it.</p>}
+              {!reveal && <p className="practice-flashcard-hint">Answer from memory before showing the answer.</p>}
             </div>
             <SavedStudyHint hint={currentCard.hint} />
             <div className="practice-answer-actions">
               <Button variant="secondary" size="lg" leftIcon={reveal ? 'chevron-left' : 'eye'} onClick={() => setReveal(r => !r)}>
-                {reveal ? 'Show Prompt' : 'Reveal Answer'}
+                {reveal ? 'Show Question' : 'Show Answer'}
               </Button>
-              {reveal ? (
-                <>
-                  <Button variant="danger" size="lg" onClick={() => rateCard('again')}>Again</Button>
-                  <Button variant="secondary" size="lg" onClick={() => rateCard('hard')}>Hard</Button>
-                  <Button variant="primary" size="lg" onClick={() => rateCard('good')}>Good</Button>
-                  <Button variant="primary" size="lg" onClick={() => rateCard('easy')}>Easy</Button>
-                </>
-              ) : (
+              {!reveal && (
                 <Button variant="outline" size="lg" rightIcon="chevron-right" onClick={next}>
                   Skip card
                 </Button>
               )}
             </div>
             {reveal && (
-              <p className="practice-rating-hint">
-                Rate how well you remembered it to schedule the next review.
-              </p>
+              <div className="practice-rating-group">
+                <p className="practice-rating-hint">How well did you remember the answer?</p>
+                <div className="practice-rating-actions">
+                  <Button variant="secondary" className="practice-rating-option--forgot" size="lg" onClick={() => rateCard('again')}>Forgot</Button>
+                  <Button variant="secondary" className="practice-rating-option--struggled" size="lg" onClick={() => rateCard('hard')}>Struggled</Button>
+                  <Button variant="secondary" className="practice-rating-option--recalled" size="lg" onClick={() => rateCard('good')}>Recalled</Button>
+                  <Button variant="primary" className="practice-rating-option--instant" size="lg" onClick={() => rateCard('easy')}>Instant</Button>
+                </div>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -1272,7 +1761,7 @@ export default function PracticePage() {
         <Card key={`${mode}-${idx}`} variant="elevated" className="practice-question-card">
           <CardContent className="practice-question-content">
             <div className="practice-question-meta">
-              <Badge variant="primary" size="md">{displaySubject} · Multiple choice</Badge>
+              <Badge variant="default" size="sm">{displaySubject}</Badge>
             </div>
 
             <h3 className="practice-question-heading">{(current.question as McqQuestion).stem}</h3>
@@ -1283,36 +1772,35 @@ export default function PracticePage() {
                 Question {idx + 1} of {items.length}: Choose the best answer
               </legend>
               <div className="practice-answer-options">
-                {(current.question as McqQuestion).options.map((opt, i) => (
-                  <label key={i} className="practice-answer-option" style={{
-                    borderColor: selected === i ? 'var(--primary)' : feedback ? (i === (current.answer as McqAnswer).correctIndex ? 'var(--success)' : selected === i ? 'var(--danger)' : 'var(--border)') : 'var(--border)',
-                    background: selected === i ? 'var(--primary-bg)' : feedback ? (i === (current.answer as McqAnswer).correctIndex ? 'var(--success-bg)' : selected === i ? 'var(--danger-bg)' : 'var(--panel-2)') : 'var(--panel-2)',
-                    cursor: feedback ? 'default' : 'pointer',
-                    opacity: feedback && selected !== i && i !== (current.answer as McqAnswer).correctIndex ? 0.5 : 1,
-                  }}>
-                    <input type="radio" name={`mcq-${current.id}`} checked={selected === i} onChange={() => !feedback && setSelected(i)} disabled={!!feedback} />
-                    <span className="practice-answer-letter" style={{
-                      background: selected === i ? 'var(--primary)' : feedback && i === (current.answer as McqAnswer).correctIndex ? 'var(--success)' : 'var(--border)',
-                      color: selected === i || (feedback && i === (current.answer as McqAnswer).correctIndex) ? '#fff' : 'var(--muted)',
-                    }}>
-                      {String.fromCharCode(65 + i)}
-                    </span>
-                    <span className="practice-answer-copy">{opt}</span>
-                    {feedback && i === (current.answer as McqAnswer).correctIndex && <Icon name="check-circle" size={18} style={{ color: 'var(--success)' }} />}
-                    {feedback && selected === i && i !== (current.answer as McqAnswer).correctIndex && <Icon name="x-circle" size={18} style={{ color: 'var(--danger)' }} />}
-                  </label>
-                ))}
+                {(current.question as McqQuestion).options.map((opt, i) => {
+                  const correct = i === (current.answer as McqAnswer).correctIndex
+                  const answerState = feedback
+                    ? correct ? 'correct' : selected === i ? 'incorrect' : 'dimmed'
+                    : selected === i ? 'selected' : 'default'
+
+                  return (
+                    <label
+                      key={i}
+                      className="practice-answer-option"
+                      data-state={answerState}
+                      style={{ cursor: feedback ? 'default' : 'pointer' }}
+                    >
+                      <input type="radio" name={`mcq-${current.id}`} checked={selected === i} onChange={() => !feedback && setSelected(i)} disabled={!!feedback} />
+                      <span className="practice-answer-letter">{String.fromCharCode(65 + i)}</span>
+                      <span className="practice-answer-copy">{opt}</span>
+                      {feedback && correct && <Icon name="check-circle" size={18} style={{ color: 'var(--success)' }} />}
+                      {feedback && selected === i && !correct && <Icon name="x-circle" size={18} style={{ color: 'var(--danger)' }} />}
+                    </label>
+                  )
+                })}
               </div>
             </fieldset>
 
-            <div className="practice-submit-actions">
-              {!feedback && (
+            {!feedback && (
+              <div className="practice-submit-actions">
                 <Button variant="primary" size="lg" onClick={submitMcq} disabled={selected == null} fullWidth style={{ maxWidth: 240 }}>Check answer</Button>
-              )}
-              {feedback && (
-                <Button variant="primary" size="lg" rightIcon="chevron-right" onClick={next} fullWidth style={{ maxWidth: 240 }}>Next question</Button>
-              )}
-            </div>
+              </div>
+            )}
 
             {feedback && (
               <div className="practice-feedback" data-correct={feedback.correct} role="status" aria-live="polite" aria-atomic="true">
@@ -1332,7 +1820,150 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
-            {feedback && <AiHelper contextText={questionContext()} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && (
+              <div className="practice-submit-actions practice-submit-actions--continue">
+                <Button variant="primary" size="lg" rightIcon="chevron-right" onClick={next} fullWidth style={{ maxWidth: 240 }}>Next question</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pharmaceutical Calculation Mode */}
+      {!loading && !empty && !done && current && mode === 'calculation' && (
+        <Card key={`${mode}-${idx}`} variant="elevated" className="practice-question-card">
+          <CardContent className="practice-question-content">
+            <div className="practice-question-meta">
+              <Badge variant="primary" size="md">{displaySubject} · Pharmaceutical Calculations</Badge>
+            </div>
+
+            <div className="practice-content-block">
+              <div className="practice-prompt">{(current.question as CalculationQuestion).stem}</div>
+            </div>
+            <SavedStudyHint hint={current.hint} />
+
+            <div className="practice-content-block">
+              <label htmlFor="calculation-input" className="practice-field-label">
+                Your Answer ({(current.question as CalculationQuestion).resultUnit})
+              </label>
+              <div className="practice-calculation-input">
+                <input
+                  id="calculation-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={calculationInput}
+                  onChange={event => setCalculationInput(event.currentTarget.value)}
+                  disabled={!!feedback}
+                  className="practice-answer-input"
+                  aria-describedby={feedback ? 'practice-feedback' : undefined}
+                />
+                <span className="practice-calculation-unit" aria-hidden="true">
+                  {(current.question as CalculationQuestion).resultUnit}
+                </span>
+              </div>
+              <p className="practice-instruction">Enter a numeric answer. The formula and worked rationale appear after you check it.</p>
+              {!feedback && (
+                <details className="practice-calculator">
+                  <summary>
+                    <Icon name="calculator" size={16} />
+                    Open scientific calculator
+                  </summary>
+                  <div className="practice-calculator-body">
+                    <input
+                      type="text"
+                      value={calculationExpression}
+                      onChange={event => {
+                        setCalculationExpression(event.currentTarget.value)
+                        setCalculationResult('')
+                      }}
+                      className="practice-calculator-expression"
+                      aria-label="Calculator expression"
+                      placeholder="Example: 500 × 0.25"
+                    />
+                    <output className="practice-calculator-result" aria-live="polite">
+                      {calculationResult || '—'}
+                    </output>
+                    <div className="practice-calculator-functions" aria-label="Scientific calculator functions">
+                      {['sin(', 'cos(', 'tan(', 'sqrt(', 'ln(', 'log(', 'abs(', 'exp(', 'pi', '^', '(', ')'].map(key => (
+                        <button key={key} type="button" onClick={() => appendCalculationKey(key)}>{key === 'pi' ? 'π' : key}</button>
+                      ))}
+                    </div>
+                    <div className="practice-calculator-grid" aria-label="Calculator">
+                      {['C', '(', ')', 'back', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '=', '+'].map(key => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => key === '=' ? calculateInlineExpression() : appendCalculationKey(key)}
+                          aria-label={key === 'back' ? 'Backspace' : key}
+                        >
+                          {key === 'back' ? '⌫' : key}
+                        </button>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={useCalculationResult}
+                      disabled={!calculationResult || !Number.isFinite(Number(calculationResult))}
+                    >
+                      Use result in answer
+                    </Button>
+                  </div>
+                </details>
+              )}
+            </div>
+
+            <div className="practice-submit-actions">
+              {!feedback && (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={submitCalculation}
+                  disabled={!calculationInput.trim() || !Number.isFinite(Number(calculationInput))}
+                  fullWidth
+                  style={{ maxWidth: 240 }}
+                >
+                  Check answer
+                </Button>
+              )}
+              {feedback && (
+                <Button variant="primary" size="lg" rightIcon="chevron-right" onClick={next} fullWidth style={{ maxWidth: 240 }}>
+                  Next question
+                </Button>
+              )}
+            </div>
+
+            {feedback && (
+              <div className="practice-feedback" data-correct={feedback.correct} id="practice-feedback" role="status" aria-live="polite" aria-atomic="true">
+                <div className="practice-feedback-icon">
+                  <Icon name={feedback.correct ? 'check-circle' : 'x-circle'} size={22} />
+                </div>
+                <div className="practice-feedback-copy">
+                  <div className="practice-feedback-title">
+                    {feedback.correct ? 'Correct.' : 'Incorrect.'}
+                  </div>
+                  {!feedback.correct && (
+                    <div className="practice-feedback-text">
+                      <strong>Correct answer:</strong>{' '}
+                      {formatCalculationValue(current.answer as CalculationAnswer)}{' '}
+                      {(current.question as CalculationQuestion).resultUnit}
+                    </div>
+                  )}
+                  <div className="practice-feedback-rationale">
+                    <div className="practice-feedback-text">
+                      <strong>{feedback.correct ? 'Rationale:' : 'Step-by-step solution:'}</strong> {feedback.text}
+                      <br />
+                      <strong>Formula:</strong> {(current.question as CalculationQuestion).formula}
+                    </div>
+                    {rationaleReadButton(feedback.text)}
+                  </div>
+                </div>
+              </div>
+            )}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
       )}
@@ -1396,7 +2027,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
-            {feedback && <AiHelper contextText={questionContext()} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
       )}
@@ -1463,7 +2094,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
-            {feedback && <AiHelper contextText={questionContext()} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
       )}
@@ -1532,7 +2163,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
-            {feedback && <AiHelper contextText={questionContext()} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
       )}
@@ -1612,7 +2243,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
-            {feedback && <AiHelper contextText={questionContext()} program={program.key} subject={subject} itemKey={current.id} />}
+            {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
       )}
@@ -1638,7 +2269,7 @@ export default function PracticePage() {
       )}
       {levelUp != null && <LevelUpCelebration level={levelUp} onClose={() => setLevelUp(null)} />}
       </div>
-      {showCompanion && <aside className="practice-companion" aria-label="Study with Lilo">
+      {showCompanion && <aside className="practice-companion" aria-label="Study with Dr. Hoot">
         <LiloSpeechPanel
           text={speechText}
           nextQuestionToken={nextQuestionToken}

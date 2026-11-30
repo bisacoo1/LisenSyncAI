@@ -8,6 +8,14 @@ export interface FriendConnection {
   level: number
   status: 'pending' | 'accepted'
   direction: 'incoming' | 'outgoing' | 'friend'
+  is_online: boolean
+}
+
+export interface FriendMessage {
+  message_id: string
+  sender_id: string
+  body: string
+  created_at: string
 }
 
 export interface PublicLearnerProfile {

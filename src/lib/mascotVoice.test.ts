@@ -85,7 +85,7 @@ describe('mascot voice playback', () => {
     const onEnd = vi.fn()
     const onLoadingChange = vi.fn()
 
-    await expect(readQuestionAloud('Hello, Lilo.', onEnd, onLoadingChange))
+    await expect(readQuestionAloud('Hello, Dr. Hoot.', onEnd, onLoadingChange))
       .rejects.toThrow('Piper initialization failed.')
 
     expect(onLoadingChange.mock.calls).toEqual([[true], [false]])

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { getProgram, getSubjectDetail } from '@/lib/syllabus'
 import { supabase } from '@/lib/supabase'
-import { buildCoursePracticePaths, computeSubjectStats, overallPercent, readinessLabel } from '@/lib/analytics'
+import { buildCoursePracticePaths, computeSubjectStats, overallPercent } from '@/lib/analytics'
 import { PASSING_RATE, type Attempt, type Flashcard, type MockExam, type PracticeItem, type ReviewMaterial, type UserSubject } from '@/types'
 import { AnimatedNumber, Button, Card, CardHeader, CardContent, Badge, Icon, ProgressBar, Reveal, EmptyState, Skeleton, useToast } from '@/components/ui'
 import type { IconName } from '@/components/ui/Icon'
@@ -27,17 +27,18 @@ export default function AnalyticsPage() {
     if (!profile) return
     setCoursePracticePaths({})
     ;(async () => {
-      const { data: a } = await supabase.from('attempts').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(1000)
+      const activeTrack = profile.track || 'board'
+      const { data: a } = await supabase.from('attempts').select('*').eq('user_id', profile.id).eq('study_track', activeTrack).order('created_at', { ascending: false }).limit(1000)
       const atts = (a as Attempt[]) || []
       setAttempts(atts)
-      const { data: cards } = await supabase.from('flashcards').select('*').eq('user_id', profile.id)
+      const { data: cards } = await supabase.from('flashcards').select('*').eq('user_id', profile.id).eq('study_track', activeTrack)
       setFlashcards((cards as Flashcard[]) || [])
       if (isCourse) {
         setExams([])
         const [subjectsResult, materialsResult, practiceItemsResult] = await Promise.all([
-          supabase.from('user_subjects').select('*').eq('user_id', profile.id).order('name'),
-          supabase.from('review_materials').select('id,subject,subject_folder_id').eq('user_id', profile.id).order('created_at', { ascending: false }),
-          supabase.from('practice_items').select('material_id,type').eq('user_id', profile.id),
+          supabase.from('user_subjects').select('*').eq('user_id', profile.id).eq('study_track', activeTrack).order('name'),
+          supabase.from('review_materials').select('id,subject,subject_folder_id').eq('user_id', profile.id).eq('study_track', activeTrack).order('created_at', { ascending: false }),
+          supabase.from('practice_items').select('material_id,type').eq('user_id', profile.id).eq('study_track', activeTrack),
         ])
         const subjects = (subjectsResult.data as UserSubject[] | null) || []
         setUserSubjects(subjects)
@@ -70,7 +71,6 @@ export default function AnalyticsPage() {
   )
   const stats = useMemo(() => subjectNames.length ? computeSubjectStats(attempts, subjectNames) : [], [attempts, subjectNames])
   const overall = useMemo(() => overallPercent(attempts), [attempts])
-  const readiness = readinessLabel(overall)
   const weakSubjects = isCourse
     ? stats.filter(s => s.total > 0 && s.weak).sort((a, b) => a.percent - b.percent)
     : stats.filter(s => s.weak && s.total > 0)
@@ -104,7 +104,7 @@ export default function AnalyticsPage() {
   const previousMock = submittedExams[1]
   const latestMockScore = latestMock?.score
   const previousMockScore = previousMock?.score
-  const latestMockPassed = latestMock?.passed ?? (latestMockScore != null ? latestMockScore >= PASSING_RATE : null)
+  const latestMockPassed = latestMock?.passed ?? null
 
   const trend = useMemo(() => {
     const byDay: Record<string, { correct: number; total: number }> = {}
@@ -124,10 +124,11 @@ export default function AnalyticsPage() {
     const modeLabels: Record<string, { label: string; icon: IconName }> = {
       flashcards: { label: 'Flashcards', icon: 'bookmark' },
       mcq: { label: 'Multiple Choice', icon: 'check-circle' },
+      calculation: { label: 'Calculations', icon: 'calculator' },
       enumeration: { label: 'Enumeration', icon: 'list-checks' },
       identification: { label: 'Identification', icon: 'search' },
     }
-    const types = ['flashcards', 'mcq', 'enumeration', 'identification']
+    const types = ['flashcards', 'mcq', 'calculation', 'enumeration', 'identification']
 
     return types.map(type => {
       if (type === 'flashcards') {
@@ -166,7 +167,7 @@ export default function AnalyticsPage() {
     if (!profile || isCourse || !weakSubjects.length) { setWeakDrills([]); return }
     ;(async () => {
       const names = weakSubjects.map(s => s.subject)
-      const { data } = await supabase.from('practice_items').select('*').eq('user_id', profile!.id).in('subject', names).in('type', ['mcq', 'diagnosis', 'sequence', 'enumeration', 'identification']).limit(12)
+      const { data } = await supabase.from('practice_items').select('*').eq('user_id', profile!.id).eq('study_track', profile!.track || 'board').in('subject', names).in('type', ['mcq', 'diagnosis', 'sequence', 'enumeration', 'identification', 'calculation']).limit(12)
       setWeakDrills((data as PracticeItem[]) || [])
     })()
   }, [profile, isCourse, weakSubjects.map(s => s.subject).join('|')])
@@ -177,10 +178,14 @@ export default function AnalyticsPage() {
     <div className="container workspace-page analytics-page">
       <WorkspacePageHeader
         eyebrow={isCourse ? 'STUDY PROGRESS' : 'PHARMACY READINESS'} index="05" title={<>Your {isCourse ? 'study' : 'PhLE'} progress, <em>in focus.</em></>}
-        description={isCourse ? 'Track your accuracy across your own study subjects and spot where to focus next.' : `Track your accuracy across all 6 BS Pharmacy modules and spot where to focus next to clear the ${PASSING_RATE}% PRC passing mark.`}
-        action={<Badge variant={loading || attempts.length === 0 ? 'default' : isCourse ? 'primary' : readiness.tone === 'ok' ? 'success' : readiness.tone === 'warn' ? 'warning' : 'danger'} size="lg">
-          <Icon name={loading || attempts.length === 0 ? 'activity' : isCourse ? 'book-open' : readiness.tone === 'ok' ? 'check-circle' : readiness.tone === 'warn' ? 'alert-triangle' : 'alert-circle'} size={14} />
-          {loading ? 'Loading progress' : attempts.length === 0 ? 'No practice data yet' : isCourse ? `Practice accuracy: ${overall}%` : `Overall: ${overall}% — ${readiness.label}`}
+        description={isCourse ? 'Track your accuracy across your own study subjects and spot where to focus next.' : `Your PhLE readiness comes from submitted mock exam scores. Practice results are shown separately to help you choose what to review.`}
+        action={<Badge variant={loading || (isCourse ? attempts.length === 0 : latestMockScore == null) ? 'default' : isCourse ? 'primary' : latestMockPassed === true ? 'success' : latestMockPassed === false ? 'warning' : 'primary'} size="lg">
+          <Icon name={loading || (isCourse ? attempts.length === 0 : latestMockScore == null) ? 'activity' : isCourse ? 'book-open' : latestMockPassed === true ? 'check-circle' : latestMockPassed === false ? 'alert-triangle' : 'target'} size={14} />
+          {loading
+            ? 'Loading progress'
+            : isCourse
+              ? attempts.length === 0 ? 'No practice data yet' : `Practice accuracy: ${overall}%`
+              : latestMockScore == null ? 'No mock score yet' : `Latest mock: ${latestMockScore}%${latestMockPassed == null ? '' : ` — ${latestMockPassed ? 'Passed' : 'Below passing'}`}`}
         </Badge>}
       />
 
@@ -192,9 +197,17 @@ export default function AnalyticsPage() {
               <Icon name="target" size={28} />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4, fontWeight: 500 }}>{isCourse ? 'PRACTICE ACCURACY' : 'OVERALL SCORE'}</div>
-              <div style={{ fontSize: 36, fontWeight: 700, letterSpacing: '-0.02em', color: loading || attempts.length === 0 ? 'var(--muted)' : isCourse ? 'var(--primary)' : overall >= PASSING_RATE ? 'var(--success)' : overall >= 60 ? 'var(--warning)' : 'var(--danger)' }}>{loading || attempts.length === 0 ? '—' : <AnimatedNumber value={overall} suffix="%" duration={1200} />}</div>
-              <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>Across {attempts.length} recorded attempts</p>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4, fontWeight: 500 }}>{isCourse ? 'PRACTICE ACCURACY' : 'LATEST MOCK SCORE'}</div>
+              <div style={{ fontSize: 36, fontWeight: 700, letterSpacing: '-0.02em', color: loading || (isCourse ? attempts.length === 0 : latestMockScore == null) ? 'var(--muted)' : isCourse ? 'var(--primary)' : latestMockPassed === true ? 'var(--success)' : latestMockPassed === false ? 'var(--warning)' : 'var(--primary)' }}>
+                {loading || (isCourse ? attempts.length === 0 : latestMockScore == null)
+                  ? '—'
+                  : <AnimatedNumber value={isCourse ? overall : latestMockScore ?? 0} suffix="%" duration={1200} />}
+              </div>
+              <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
+                {isCourse
+                  ? `Across ${attempts.length} recorded attempts`
+                  : latestMock ? `From your ${new Date(latestMock.submitted_at || latestMock.started_at).toLocaleDateString()} submission` : 'Submit a mock exam to measure PhLE readiness'}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -579,7 +592,7 @@ export default function AnalyticsPage() {
               <EmptyState
                 icon="trending-up"
                 title="No activity yet"
-                description={isCourse ? 'Complete practice questions to start tracking your study progress over time.' : 'Complete practice questions to start tracking your readiness over time.'}
+                description={isCourse ? 'Complete practice questions to start tracking your study progress over time.' : 'Complete practice questions to track your practice progress over time. PhLE readiness is measured by submitted mock exam scores.'}
               />
             ) : trend.length === 1 ? (
               <div style={{ padding: 40, textAlign: 'center' }}>

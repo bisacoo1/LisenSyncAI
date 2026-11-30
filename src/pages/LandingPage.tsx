@@ -1,47 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowDown,
-  ArrowRight,
-  AudioLines,
-  BookOpen,
-  BrainCircuit,
-  ChartNoAxesCombined,
-  Check,
-  ChevronDown,
-  FlaskConical,
-  GraduationCap,
-  HeartPulse,
-  Leaf,
-  Menu,
-  Pill,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  Target,
-  Upload,
-  X,
-} from 'lucide-react'
+import { Icon, TtsMascot } from '@/components/ui'
 import { Brand } from '@/components/Brand'
 import { StudyPreview } from '@/components/StudyPreview'
 import { useAuth } from '@/context/AuthContext'
 import { PHARMACY_PROGRAM } from '@/lib/syllabus'
-import type { StudyTrack } from '@/types'
-import lilo from '@/assets/mascot/mascot-avatar-512.png'
 
-const subjectIcons = [
-  FlaskConical,
-  Leaf,
-  Stethoscope,
-  HeartPulse,
-  Pill,
-  ShieldCheck,
-]
 const faqs = [
   {
-    question: 'Is Pharmora for students or board exam takers?',
+    question: 'Who is Pharmora for?',
     answer:
-      'Both. Choose Course mode to organize your own BS Pharmacy subjects, or Board exam mode for review across the six Pharmacist Licensure Examination (PhLE) modules. Choose your starting mode when you create an account.',
+      'Pharmora is for BS Pharmacy students and Pharmacists Licensure Examination reviewees. One account includes Study mode and Board Exam mode.',
+  },
+  {
+    question: 'Can I switch between Study mode and Board Exam mode?',
+    answer:
+      'Yes. Create one account, then switch modes anytime from your workspace. Your account and study progress stay together.',
   },
   {
     question: 'Can I use my own lecture notes and reviewers?',
@@ -51,12 +25,7 @@ const faqs = [
   {
     question: 'How does the AI study companion help?',
     answer:
-      'Lilo can explain concepts, help you work through questions, and read study explanations aloud. AI can make mistakes, so always check important information against your course materials and authoritative pharmacy references.',
-  },
-  {
-    question: 'What can I practice for the PhLE?',
-    answer:
-      'Board exam mode includes flashcards, multiple-choice questions, clinical diagnosis and sequence practice, plus timed mock exams. Your progress helps you identify topics to revisit across all six modules.',
+      'Dr. Hoot can explain concepts, help you work through questions, and read study explanations aloud. AI can make mistakes, so always check important information against your course materials and authoritative pharmacy references.',
   },
   {
     question: 'Can I study on my phone?',
@@ -67,9 +36,8 @@ const faqs = [
 
 export default function LandingPage() {
   const { user } = useAuth()
-  const [track, setTrack] = useState<StudyTrack>('board')
   const [menuOpen, setMenuOpen] = useState(false)
-  const registerHref = user ? '/dashboard' : `/register?track=${track}`
+  const registerHref = user ? '/dashboard' : '/register'
 
   useEffect(() => {
     if (!menuOpen) return
@@ -90,12 +58,13 @@ export default function LandingPage() {
       </a>
       <header className="public-header">
         <div className="public-wrap public-header-inner">
-          <Brand />
+          <Brand subtitle="BS PHARMACY · PhLE" />
           <nav className="public-desktop-nav" aria-label="Main navigation">
             <a href="#how-it-works">How it works</a>
-            <a href="#subjects">Study subjects</a>
-            <a href="#meet-lilo">
-              Meet Lilo <span className="public-new">AI tutor</span>
+            <a href="#study-mode">Study mode</a>
+            <a href="#board-exam-mode">Board Exam mode</a>
+            <a href="#meet-dr-hoot">
+              Meet Dr. Hoot <span className="public-new">AI tutor</span>
             </a>
           </nav>
           <div className="public-header-actions">
@@ -110,7 +79,7 @@ export default function LandingPage() {
               to={registerHref}
             >
               {user ? 'Keep learning' : 'Get started'}
-              <ArrowRight size={16} />
+              <Icon name="arrow-right" size={16} />
             </Link>
             <button
               id="public-menu-toggle"
@@ -121,7 +90,7 @@ export default function LandingPage() {
               aria-controls="public-mobile-nav"
               onClick={() => setMenuOpen(!menuOpen)}
             >
-              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+              {menuOpen ? <Icon name="x" size={22} /> : <Icon name="menu" size={22} />}
             </button>
           </div>
         </div>
@@ -134,11 +103,14 @@ export default function LandingPage() {
           <a href="#how-it-works" onClick={() => setMenuOpen(false)}>
             How it works
           </a>
-          <a href="#subjects" onClick={() => setMenuOpen(false)}>
-            Study subjects
+          <a href="#study-mode" onClick={() => setMenuOpen(false)}>
+            Study mode
           </a>
-          <a href="#meet-lilo" onClick={() => setMenuOpen(false)}>
-            Meet Lilo
+          <a href="#board-exam-mode" onClick={() => setMenuOpen(false)}>
+            Board Exam mode
+          </a>
+          <a href="#meet-dr-hoot" onClick={() => setMenuOpen(false)}>
+            Meet Dr. Hoot
           </a>
           <Link to="/login">Log in</Link>
         </nav>
@@ -151,98 +123,76 @@ export default function LandingPage() {
           <div className="public-hero-copy">
             <span className="public-pill">
               <span className="public-status-dot" /> A smarter study space for
-              future pharmacists
+              pharmacy students and PhLE reviewees
             </span>
             <h1 id="hero-title">
-              Less cramming.
+              Study pharmacy.
               <br />
-              More confidence.
-              <br />
-              Your RPh awaits.
+              <span className="public-hero-accent">Prepare for PhLE.</span>
             </h1>
             <p>
-              Your notes, your practice, your progress. Turn what you’re
-              learning into knowledge that stays—with a little help from AI.
+              One Pharmora account for your BS Pharmacy coursework and
+              Pharmacists Licensure Examination prep. Choose a mode when you
+              study, and switch whenever you’re ready.
             </p>
-            <div
-              className="public-track-switch"
-              role="group"
-              aria-label="Choose your study mode"
-            >
-              <button
-                type="button"
-                aria-pressed={track === 'board'}
-                onClick={() => setTrack('board')}
-              >
-                <Target size={16} />
-                PhLE board review
-              </button>
-              <button
-                type="button"
-                aria-pressed={track === 'course'}
-                onClick={() => setTrack('course')}
-              >
-                <GraduationCap size={18} />
-                BS Pharmacy courses
-              </button>
-            </div>
             <div className="public-hero-actions">
               <Link className="public-button" to={registerHref}>
-                {user
-                  ? 'Go to my workspace'
-                  : track === 'board'
-                    ? 'Start my PhLE review'
-                    : 'Start my course review'}
-                <ArrowRight size={18} />
+                {user ? 'Go to my workspace' : 'Create one account'}
+                <Icon name="arrow-right" size={18} />
               </Link>
               <a className="public-text-link" href="#how-it-works">
-                See how it works <ArrowDown size={16} />
+                See how it works <Icon name="arrow-down" size={16} />
               </a>
             </div>
             <div className="public-hero-reassurance">
               <span>
-                <Check size={15} /> Your own study materials
+                <Icon name="check" size={15} /> Study mode for coursework
               </span>
               <span>
-                <Check size={15} /> Learn at your pace
+                <Icon name="check" size={15} /> Board Exam mode for PhLE prep
               </span>
             </div>
           </div>
           <div className="public-hero-visual">
             <div className="public-preview-note">
-              <Sparkles size={15} /> A little practice. A lot more possibility.
+              <Icon name="sparkles" size={15} /> Try a sample question
             </div>
-            <StudyPreview track={track} />
+            <StudyPreview />
             <div className="public-lilo-note">
-              <img src={lilo} alt="Lilo, your owl study companion" />
+              <TtsMascot size={47} variant="round" label="Dr. Hoot, your owl study companion" />
               <div>
-                <strong>Big goals. Small study wins.</strong>
-                <span>I’m Lilo. Let’s figure it out together.</span>
+                <strong>Ask me to explain a topic.</strong>
+                <span>I can also help you practice questions.</span>
               </div>
               <span className="public-lilo-sparkle">
-                <Sparkles size={19} />
+                <Icon name="sparkles" size={19} />
               </span>
             </div>
           </div>
         </section>
         <section className="public-proof" aria-label="Study tools">
           <div className="public-wrap">
-            <p>Built around the way pharmacy students learn.</p>
+            <p>One account. Two ways to study pharmacy.</p>
             <div className="public-proof-tools">
               <span>
-                <BookOpen />
+                <Icon name="book-open" size={24} />
                 Active recall
               </span>
               <span>
-                <BrainCircuit />
+                <Icon name="brain" size={24} />
                 AI-powered practice
               </span>
               <span>
-                <Target />6 PhLE modules
+                <Icon name="graduation-cap" size={24} />
+                BS Pharmacy study mode
               </span>
               <span>
-                <ChartNoAxesCombined />
-                Progress you can see
+                <Icon name="check" size={24} />
+                PhLE board exam mode
+              </span>
+              <span>
+                <Icon name="bar-chart" size={24} />
+                Progress tracking
               </span>
             </div>
           </div>
@@ -254,47 +204,47 @@ export default function LandingPage() {
         >
           <div className="public-section-heading">
             <span className="public-section-label">
-              Less busywork. More learning.
+              Upload, practice, review
             </span>
             <h2 id="method-title">
-              From a pile of notes to
-              <br />
-              “I actually know this.”
+              Turn your study materials into practice.
             </h2>
-            <p>One connected workspace. A simpler way to prepare.</p>
+            <p>
+              Organize your materials, practice topics, and track your progress.
+            </p>
           </div>
           <div className="public-steps">
-            {[
+            {([
               {
-                icon: Upload,
+                icon: 'upload',
                 title: 'Bring what you’re learning',
                 copy: 'Upload your lecture notes, handouts, or reviewers. Keep your study materials organized by subject.',
                 note: 'Your materials, all together',
               },
               {
-                icon: BrainCircuit,
-                title: 'Make it stick with practice',
-                copy: 'Turn your materials into flashcards and questions. Get clear explanations that help the concepts click.',
-                note: 'Active recall, not endless rereading',
+                icon: 'brain',
+                title: 'Practice with flashcards and questions',
+                copy: 'Turn your materials into flashcards and questions. Review explanations as you study each topic.',
+                note: 'Review answer explanations',
               },
               {
-                icon: ChartNoAxesCombined,
+                icon: 'bar-chart',
                 title: 'Know what to study next',
-                copy: 'See how you’re doing, revisit tricky topics, and build your confidence one study session at a time.',
-                note: 'Progress that points you forward',
+                copy: 'See your progress and revisit tricky topics as you study.',
+                note: 'Revisit topics you find difficult',
               },
-            ].map(({ icon: StepIcon, title, copy, note }, index) => (
+            ] as const).map(({ icon, title, copy, note }, index) => (
               <article className="public-step" key={title}>
                 <div
                   className={`public-step-art public-step-art--${index + 1}`}
                 >
-                  <StepIcon size={35} strokeWidth={1.6} />
+                  <Icon name={icon} size={35} strokeWidth={1.6} />
                   <span>{index + 1}</span>
                 </div>
                 <h3>{title}</h3>
                 <p>{copy}</p>
                 <span className="public-step-note">
-                  <Check size={14} />
+                  <Icon name="check" size={14} />
                   {note}
                 </span>
               </article>
@@ -302,116 +252,115 @@ export default function LandingPage() {
           </div>
         </section>
         <section
-          className="public-subject-section"
-          id="subjects"
+          className="public-study-section"
+          id="study-mode"
           aria-labelledby="subjects-title"
         >
           <div className="public-wrap public-section">
             <div className="public-subject-heading">
               <div>
                 <span className="public-section-label">
-                  Your syllabus. A clearer path.
+                  Study mode
                 </span>
                 <h2 id="subjects-title">
-                  Big pharmacy goals.
-                  <br />
-                  Every subject covered.
+                  Keep your coursework in one place.
                 </h2>
               </div>
               <p>
-                Preparing for the boards? Focus your review across all six PhLE
-                modules. Still in school? Build a study space for your own
-                subjects.
+                Add your course subjects and study materials. Turn lecture
+                notes and reviewers into flashcards and practice questions.
               </p>
             </div>
-            <div className="public-subject-grid">
-              {PHARMACY_PROGRAM.subjectDetails.map((subject, index) => {
-                const SubjectIcon = subjectIcons[index]
-                return (
-                  <Link
-                    to={user ? '/dashboard' : '/register?track=board'}
-                    className="public-subject-card"
-                    key={subject.name}
-                  >
-                    <div>
-                      <span
-                        className={`public-subject-icon public-subject-icon--${index}`}
-                      >
-                        <SubjectIcon size={23} />
-                      </span>
-                      <span className="public-module-label">
-                        Module {index + 1}
-                      </span>
-                    </div>
-                    <h3>{subject.name}</h3>
-                    <p>{subject.description}</p>
-                    <span className="public-subject-link">
-                      Explore this subject <ArrowRight size={16} />
-                    </span>
-                  </Link>
-                )
-              })}
-            </div>
-            <div className="public-course-callout">
+            <div className="public-mode-callout">
               <span>
-                <GraduationCap size={21} /> Still working through your BS
+                <Icon name="graduation-cap" size={21} /> Still working through your BS
                 Pharmacy courses?
               </span>
-              <Link to={user ? '/dashboard' : '/register?track=course'}>
-                Try Course mode <ArrowRight size={16} />
+              <Link to={registerHref}>
+                Explore Study mode <Icon name="arrow-right" size={16} />
               </Link>
             </div>
           </div>
         </section>
         <section
-          id="meet-lilo"
+          className="public-board-section"
+          id="board-exam-mode"
+          aria-labelledby="board-title"
+        >
+          <div className="public-wrap public-section">
+            <div className="public-subject-heading">
+              <div>
+                <span className="public-section-label">Board Exam mode</span>
+                <h2 id="board-title">Prepare across all six PhLE modules.</h2>
+              </div>
+              <p>
+                Review the PRC-weighted pharmacy modules, practice what you
+                know, and use timed mock exams to check your readiness.
+              </p>
+            </div>
+            <div className="public-board-modules">
+              {PHARMACY_PROGRAM.subjectDetails.map((module) => (
+                <article className="public-board-module" key={module.moduleCode}>
+                  <span>{module.moduleCode}</span>
+                  <h3>{module.name}</h3>
+                  <strong>{module.weightPercent}%</strong>
+                </article>
+              ))}
+            </div>
+            <div className="public-mode-callout">
+              <span>
+                <Icon name="book-open" size={20} /> Six modules. One workspace. Your progress
+                stays with your account.
+              </span>
+              <Link to={registerHref}>
+                Explore Board Exam mode <Icon name="arrow-right" size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+        <section
+          id="meet-dr-hoot"
           className="public-tutor public-wrap public-section"
           aria-labelledby="tutor-title"
         >
           <div className="public-tutor-art">
             <span className="public-tutor-orbit" />
             <span className="public-tutor-bubble">
-              Let’s make that concept click. <Sparkles size={17} />
+              Ask Dr. Hoot to explain a concept. <Icon name="sparkles" size={17} />
             </span>
-            <img
-              src={lilo}
-              alt="Lilo, Pharmora’s friendly owl tutor"
-              loading="lazy"
-            />
+            <TtsMascot size={255} variant="square" label="Dr. Hoot, Pharmora’s friendly owl tutor" />
             <span className="public-audio-chip">
-              <AudioLines size={24} />
-              <span>Read it. Hear it. Understand it.</span>
+              <Icon name="volume-2" size={24} />
+              <span>Listen to an explanation aloud.</span>
             </span>
           </div>
           <div className="public-tutor-copy">
             <span className="public-section-label">
-              <Sparkles size={16} /> Meet your study sidekick
+              <Icon name="sparkles" size={16} /> AI study companion
             </span>
             <h2 id="tutor-title">
-              A tricky topic?
-              <br />
-              You’re not on your own.
+              Get help with a difficult topic.
             </h2>
             <p>
-              Meet Lilo, your AI study companion. Ask for a simpler explanation,
+              Meet Dr. Hoot, your AI study companion. Ask for a simpler explanation,
               work through a practice question, or listen to a concept out loud.
             </p>
             <ul>
               <li>
-                <Check size={17} /> Clear explanations, without the overwhelm
+                <Icon name="check" size={17} /> Ask for a simpler explanation
               </li>
               <li>
-                <Check size={17} /> Help grounded in your study materials
+                <Icon name="check" size={17} /> Help grounded in your study materials
               </li>
               <li>
-                <Check size={17} /> A friendly voice for your review sessions
+                <Icon name="check" size={17} /> Listen to explanations aloud
               </li>
             </ul>
             <Link
               to={registerHref}
               className="public-button public-button--outline"
             >
-              Study with Lilo <ArrowRight size={17} />
+              Study with Dr. Hoot <Icon name="arrow-right" size={17} />
             </Link>
             <small>
               AI supports your learning. Always verify clinical information.
@@ -422,21 +371,19 @@ export default function LandingPage() {
           <div className="public-wrap public-faq">
             <div>
               <span className="public-section-label">
-                A little more clarity
+                Frequently asked questions
               </span>
               <h2>
-                Good questions.
-                <br />
-                Straight answers.
+                About Pharmora
               </h2>
-              <p>Getting to know your new study space.</p>
+              <p>One account, two modes, and study tools for pharmacy.</p>
             </div>
             <div className="public-faq-list">
               {faqs.map((faq) => (
                 <details key={faq.question}>
                   <summary>
                     {faq.question}
-                    <ChevronDown size={19} />
+                    <Icon name="chevron-down" size={19} />
                   </summary>
                   <p>{faq.answer}</p>
                 </details>
@@ -446,21 +393,21 @@ export default function LandingPage() {
         </section>
         <section className="public-final-cta public-wrap">
           <span className="public-pill">
-            <GraduationCap size={16} /> For your next exam. And what comes
-            after.
+            <Icon name="graduation-cap" size={16} /> Study mode + Board Exam mode
           </span>
           <h2>
-            A little more ready.
-            <br />
-            Every single day.
+            One account for every stage.
           </h2>
-          <p>Your future in pharmacy starts with what you learn today.</p>
+          <p>
+            Study your coursework now, then switch to PhLE preparation when
+            you’re ready.
+          </p>
           <Link to={registerHref} className="public-button">
-            {user ? 'Back to my workspace' : 'Create my account'}
-            <ArrowRight size={18} />
+            {user ? 'Back to my workspace' : 'Create one account'}
+            <Icon name="arrow-right" size={18} />
           </Link>
           <span className="public-cta-footnote">
-            Your notes. Your pace. Your Pharmora.
+            Switch between Study mode and Board Exam mode anytime.
           </span>
         </section>
       </main>
@@ -468,24 +415,23 @@ export default function LandingPage() {
         <div className="public-wrap">
           <div className="public-footer-top">
             <div>
-              <Brand />
+              <Brand subtitle="BS PHARMACY · PhLE" />
               <p>
-                A little less overwhelmed.
-                <br />A lot more prepared.
+                One account for BS Pharmacy study and PhLE review.
               </p>
             </div>
             <nav aria-label="Footer navigation">
               <a href="#how-it-works">How it works</a>
-              <a href="#subjects">Study subjects</a>
-              <a href="#meet-lilo">Meet Lilo</a>
+              <a href="#study-mode">Study mode</a>
+              <a href="#board-exam-mode">Board Exam mode</a>
+              <a href="#meet-dr-hoot">Meet Dr. Hoot</a>
               <Link to="/login">Log in</Link>
-              <Link to="/register">Create account</Link>
+              <Link to={registerHref}>{user ? 'My workspace' : 'Create account'}</Link>
             </nav>
           </div>
           <div className="public-footer-bottom">
             <span>© {new Date().getFullYear()} Pharmora AI</span>
-            <span>Made for BS Pharmacy students and future RPhs.</span>
-            <span>Independent study tool. Not affiliated with the PRC.</span>
+            <span>Made for BS Pharmacy students and PhLE reviewees.</span>
           </div>
         </div>
       </footer>

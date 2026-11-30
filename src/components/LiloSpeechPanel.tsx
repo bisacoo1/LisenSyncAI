@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TtsMascot } from '@/components/ui/TtsMascot'
-import Button from '@/components/ui/Button'
-import Icon from '@/components/ui/Icon'
+import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
-import useReducedMotion from '@/hooks/useReducedMotion'
 import { readQuestionAloud, stopMascotVoice } from '@/lib/mascotVoice'
 
 const LILO_MOTION_STORAGE_KEY = 'lilo-animations-enabled'
@@ -42,7 +40,6 @@ export default function LiloSpeechPanel({
   onReadyPromptResponse,
 }: LiloSpeechPanelProps) {
   const { addToast } = useToast()
-  const prefersReducedMotion = useReducedMotion()
   const [motionOverride, setMotionOverride] = useState<boolean | null>(() => {
     if (typeof window === 'undefined') return null
     const stored = window.localStorage.getItem(LILO_MOTION_STORAGE_KEY)
@@ -52,13 +49,12 @@ export default function LiloSpeechPanel({
   })
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [voiceLoading, setVoiceLoading] = useState(false)
-  const [spokenText, setSpokenText] = useState('')
   const readyPromptSpoken = useRef(false)
   const previousQuestionToken = useRef(nextQuestionToken)
   const spokenAnswerFeedback = useRef<string | null>(null)
   const mutedRef = useRef(muted)
   const addToastRef = useRef(addToast)
-  const motionEnabled = motionOverride ?? !prefersReducedMotion
+  const motionEnabled = motionOverride ?? true
   mutedRef.current = muted
   addToastRef.current = addToast
 
@@ -75,7 +71,7 @@ export default function LiloSpeechPanel({
     } catch {
       addToast({
         type: 'error',
-        title: 'Could not save Lilo’s animation setting',
+        title: 'Could not save Dr. Hoot’s animation setting',
         message: 'Your browser blocked local storage; this change will last only for this visit.',
       })
     }
@@ -92,17 +88,14 @@ export default function LiloSpeechPanel({
       cleanMessage,
       () => setIsSpeaking(false),
       setVoiceLoading,
-      () => {
-        setSpokenText(cleanMessage)
-        setIsSpeaking(true)
-      },
+      () => setIsSpeaking(true),
     )
     void playback.catch(error => {
       setIsSpeaking(false)
       setVoiceLoading(false)
       addToastRef.current({
         type: 'error',
-        title: 'Lilo could not speak',
+        title: 'Dr. Hoot could not speak',
         message: error instanceof Error ? error.message : 'Speech playback failed.',
       })
     })
@@ -150,15 +143,15 @@ export default function LiloSpeechPanel({
       <div className="lilo-speech-stage">
         <button
           type="button"
-          className={`lilo-cage${isSpeaking ? ' is-speaking' : ''}${motionEnabled ? ' is-motion-enabled' : ''}`}
+          className={`lilo-mascot-button${isSpeaking ? ' is-speaking' : ''}${motionEnabled ? ' is-motion-enabled' : ''}`}
           aria-label="Read question aloud"
           title="Read question aloud"
           onClick={() => speakMessage(text)}
           disabled={muted || !text.trim()}
         >
-          <TtsMascot size={240} variant="idle" speaking={isSpeaking} reaction={reaction} motionEnabled={motionEnabled} />
+          <TtsMascot size={144} variant="idle" speaking={isSpeaking} reaction={reaction} motionEnabled={motionEnabled} />
         </button>
-        {(voiceLoading || isSpeaking) && <p className="mascot-voice-loading" role="status">Lilo is speaking…</p>}
+        {(voiceLoading || isSpeaking) && <p className="mascot-voice-loading" role="status">Dr. Hoot is talking…</p>}
         {readyPromptOpen && (
           <section className="lilo-ready-prompt" role="group" aria-labelledby="lilo-ready-prompt-title">
             <p id="lilo-ready-prompt-title">Are you ready?</p>
@@ -179,7 +172,7 @@ export default function LiloSpeechPanel({
           variant={muted ? 'danger' : 'outline'}
           size="sm"
           leftIcon={muted ? 'volume-x' : 'volume-2'}
-          aria-label={muted ? 'Unmute Lilo' : 'Mute Lilo'}
+          aria-label={muted ? 'Unmute Dr. Hoot' : 'Mute Dr. Hoot'}
           aria-pressed={muted}
           onClick={toggleMuted}
         >
@@ -189,7 +182,7 @@ export default function LiloSpeechPanel({
           className="lilo-motion-toggle"
           variant="ghost"
           size="sm"
-          aria-label="Lilo animations"
+          aria-label="Dr. Hoot animations"
           aria-pressed={motionEnabled}
           onClick={toggleMotion}
         >
@@ -197,15 +190,6 @@ export default function LiloSpeechPanel({
         </Button>
       </div>
 
-      {spokenText && (
-        <section className="lilo-speech-transcript" role="status" aria-live="polite" aria-atomic="true">
-          <div className="lilo-speech-bubble__heading">
-            <Icon name="volume-2" size={16} aria-hidden="true" />
-            <span>{voiceLoading || isSpeaking ? 'Lilo is speaking' : 'Lilo said'}</span>
-          </div>
-          <p>{spokenText}</p>
-        </section>
-      )}
     </div>
   )
 }

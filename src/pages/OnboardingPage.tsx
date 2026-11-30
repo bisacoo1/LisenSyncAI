@@ -10,7 +10,9 @@ export default function OnboardingPage() {
   const { user, profile, refreshProfile } = useAuth()
   const nav = useNavigate()
   const [fullName, setFullName] = useState(profile?.full_name || user?.user_metadata?.full_name || '')
-  const [track, setTrack] = useState<StudyTrack>(profile?.track || (user?.user_metadata?.track === 'course' ? 'course' : 'board'))
+  const [track, setTrack] = useState<StudyTrack>(
+    profile?.track ?? (user?.user_metadata?.track === 'board' ? 'board' : 'course')
+  )
   const [examDate, setExamDate] = useState(profile?.target_exam_date || '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -38,15 +40,15 @@ export default function OnboardingPage() {
       <header className="workspace-page-header">
         <div>
           <div className="section-kicker">
-            <span className="eyebrow-dot" /> {track === 'course' ? 'BS PHARMACY · COURSE MODE SETUP' : 'BS PHARMACY · PhLE SETUP'} <span>/ 00</span>
+            <span className="eyebrow-dot" /> {track === 'course' ? 'BS PHARMACY · STUDY MODE SETUP' : 'BS PHARMACY · BOARD EXAM MODE SETUP'} <span>/ 00</span>
           </div>
           <h1>
-            {track === 'course' ? <>Let's set up <em>your course plan.</em></> : <>Let's set up <em>your PhLE plan.</em></>}
+            {track === 'course' ? <>Let's set up <em>your study plan.</em></> : <>Let's set up <em>your board exam plan.</em></>}
           </h1>
           <p>
             {track === 'course'
-              ? 'Still taking BS Pharmacy? Upload your course reviewers and we will build flashcards and drills around the subjects you name.'
-              : 'Personalize your Pharmacy review profile. Your reviewers, practice drills, mock exams, and analytics are automatically aligned to all 6 PRC Pharmacist Licensure Examination modules.'}
+              ? 'Upload your course reviewers and build flashcards and drills around the BS Pharmacy subjects you name.'
+              : 'Personalize your review profile with practice and timed mock exams aligned to all 6 PRC Pharmacist Licensure Examination modules.'}
           </p>
         </div>
       </header>
@@ -125,10 +127,13 @@ export default function OnboardingPage() {
               value={track}
               onChange={setTrack}
               options={[
-                { value: 'board', title: 'Board exam review', description: 'Taking the Pharmacists Licensure Examination — official PhLE modules, TOS mock exam, 75% + 50% rule.' },
-                { value: 'course', title: 'Still studying', description: 'Currently taking BS Pharmacy — create your own subjects from your uploaded reviewers.' },
+                { value: 'course', title: 'Study mode', description: 'For BS Pharmacy coursework, your own subjects, and uploaded study materials.' },
+                { value: 'board', title: 'Board Exam mode', description: 'For PhLE review across six modules and timed mock exams.' },
               ]}
             />
+            <p className="auth-field-hint" style={{ marginTop: -12 }}>
+              You can switch modes anytime from your workspace.
+            </p>
 
             {track === 'board' && (
               <>

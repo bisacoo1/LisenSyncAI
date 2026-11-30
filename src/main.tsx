@@ -9,6 +9,8 @@ import '@fontsource-variable/jetbrains-mono/wght.css'
 import './index.css'
 import './design.css'
 import './public.css'
+import './index.css'
+
 
 // Apply the workspace theme before the first render; navy dark is the new default.
 try {
@@ -30,3 +32,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </React.StrictMode>
 )
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('/sw.js')
+}

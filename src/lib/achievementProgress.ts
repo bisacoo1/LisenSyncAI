@@ -1,195 +1,222 @@
-import type { Attempt, Flashcard, PracticeItem, ReviewMaterial, StudyTrack, UserSubject } from '@/types'
+import type { Attempt, Flashcard, PracticeItem, ReviewMaterial, UserSubject } from '@/types'
 
 export type AchievementProgressId =
-  | 'study-consistency'
-  | 'otc-error-recovery'
-  | 'compounding-math'
-  | 'pharmacology-micro'
-  | 'medchem-kinetics'
-  | 'clinical-therapeutics'
-  | 'course-mastery'
+  | 'puyat-survivor'
+  | 'scantron-ready'
+  | 'block-section-hero'
+  | 'clinical-ward-rph'
+  | 'zero-defect-qa'
+  | 'cum-laude-grind'
+  | 'panunumpa-ready'
+  | 'future-topnotcher'
 
 export interface AchievementProgress {
-  percentage: number
+  percentage: number | null
   detail: string
+  unlocked: boolean
+  trackingAvailable: boolean
 }
 
-type ProgressAttempt = Pick<Attempt, 'practice_item_id' | 'type' | 'is_correct' | 'created_at'>
-type ProgressFlashcard = Pick<Flashcard, 'material_id' | 'last_reviewed_at'>
-type ProgressPracticeItem = Pick<PracticeItem, 'id' | 'material_id' | 'subject' | 'type'>
+type ProgressAttempt = Pick<Attempt, 'practice_item_id' | 'subject' | 'is_correct' | 'created_at'>
+type ProgressFlashcard = Pick<Flashcard, 'material_id' | 'last_quality' | 'repetitions'>
+type ProgressPracticeItem = Pick<PracticeItem, 'id' | 'material_id' | 'subject'>
+type ProgressPracticeSession = {
+  practice_item_ids: string[]
+  completed_at: string | null
+  score: number | null
+}
 type ProgressMaterial = Pick<ReviewMaterial, 'id' | 'title' | 'subject' | 'subject_folder_id'>
 type ProgressSubject = Pick<UserSubject, 'id' | 'name'>
+type ProgressMockExam = {
+  id: string
+  total_items: number
+  duration_minutes: number
+  status: string
+  score: number | null
+}
+type ProgressMockExamItem = {
+  exam_id: string
+  subject: string
+  is_correct: boolean | null
+}
 
 export interface AchievementProgressInput {
   attempts: ProgressAttempt[]
   flashcards: ProgressFlashcard[]
   practiceItems: ProgressPracticeItem[]
+  practiceSessions: ProgressPracticeSession[]
+  practiceSessionsAvailable: boolean
+  practiceSessionsError?: string
+  sharedReviewerIds: string[]
+  sharedReviewersAvailable: boolean
+  sharedReviewersError?: string
   reviewMaterials: ProgressMaterial[]
   subjects: ProgressSubject[]
-  completedModesByMaterial: Record<string, string[]>
+  mockExams: ProgressMockExam[]
+  mockExamItems: ProgressMockExamItem[]
   currentStreakDays: number
-  track: StudyTrack
 }
 
-const topicTerms = {
-  compounding: ['pharmaceutics', 'compounding', 'dosage form', 'calculation', 'mathematics'],
-  pharmacology: [
-    'pharmacology',
-    'pharmacokinetic',
-    'microbiology',
-    'antimicrobial',
-    'mechanism of action',
-    'lab diagnostic',
-    'quality assurance',
-    'quality control',
-  ],
-  medchem: ['medicinal chemistry', 'pharmaceutical chemistry', 'medchem', 'pharmacokinetic', 'drug interaction'],
-  clinical: ['clinical', 'therapeutic', 'practice of pharmacy', 'patient care', 'pharmacy practice'],
-} as const
-
-const courseStudyModes = new Set(['flashcards', 'mcq', 'identification', 'enumeration'])
-const boardStudyModes = new Set(['flashcards', 'mcq', 'diagnosis', 'sequence'])
+const qualitySubjectTerms = [
+  'pharmaceutical analysis',
+  'quality control',
+  'quality assurance',
+  'qc/qa',
+  'manufacturing',
+]
+const achievementTargets: Record<AchievementProgressId, number> = {
+  'puyat-survivor': 1,
+  'scantron-ready': 1,
+  'block-section-hero': 3,
+  'clinical-ward-rph': 5,
+  'zero-defect-qa': 50,
+  'cum-laude-grind': 30,
+  'panunumpa-ready': 1,
+  'future-topnotcher': 1000,
+}
 
 function percentage(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)))
 }
 
+function trackedProgress(
+  progressId: AchievementProgressId,
+  value: number,
+  detail: string,
+): AchievementProgress {
+  const target = achievementTargets[progressId]
+  const cappedValue = Math.min(value, target)
+  return {
+    percentage: percentage((cappedValue / target) * 100),
+    detail,
+    unlocked: value >= target,
+    trackingAvailable: true,
+  }
+}
+
+function unavailableProgress(detail: string): AchievementProgress {
+  return { percentage: null, detail, unlocked: false, trackingAvailable: false }
+}
+
+function matchesTerms(value: string, terms: string[]) {
+  const normalized = value.toLowerCase()
+  return terms.some(term => normalized.includes(term))
+}
+
 export function calculateAchievementProgress(input: AchievementProgressInput): Record<AchievementProgressId, AchievementProgress> {
   const materialsById = new Map(input.reviewMaterials.map(material => [material.id, material]))
   const subjectsById = new Map(input.subjects.map(subject => [subject.id, subject.name]))
-  const itemsById = new Map(input.practiceItems.map(item => [item.id, item]))
-  const topicTextByItem = new Map(input.practiceItems.map(item => {
+  const subjectTextByItem = new Map(input.practiceItems.map(item => {
     const material = item.material_id ? materialsById.get(item.material_id) : undefined
     const folder = material?.subject_folder_id ? subjectsById.get(material.subject_folder_id) : undefined
-    return [item.id, [item.subject, material?.subject, material?.title, folder].filter(Boolean).join(' ').toLowerCase()]
+    return [
+      item.id,
+      [item.subject, material?.subject, material?.title, folder].filter(Boolean).join(' ').toLowerCase(),
+    ]
   }))
-  const matchesTopic = (itemId: string, terms: readonly string[]) => {
-    const text = topicTextByItem.get(itemId) || ''
-    return terms.some(term => text.includes(term))
-  }
-  const chronologicalAttempts = [...input.attempts].sort((a, b) =>
-    (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0)
-  )
-  const attemptsByItem = new Map<string, ProgressAttempt[]>()
-  const latestAttemptByItem = new Map<string, ProgressAttempt>()
-  for (const attempt of chronologicalAttempts) {
-    if (!attempt.practice_item_id) continue
-    const previous = attemptsByItem.get(attempt.practice_item_id) || []
-    previous.push(attempt)
-    attemptsByItem.set(attempt.practice_item_id, previous)
-    latestAttemptByItem.set(attempt.practice_item_id, attempt)
-  }
+  const practiceItemsById = new Map(input.practiceItems.map(item => [item.id, item]))
 
-  let recoveredQuestions = 0
-  for (const questionAttempts of attemptsByItem.values()) {
-    let previouslyMissed = false
-    for (const attempt of questionAttempts) {
-      if (!attempt.is_correct) previouslyMissed = true
-      else if (previouslyMissed) {
-        recoveredQuestions += 1
-        break
-      }
+  const earlyAttempt = input.attempts.some(attempt => {
+    if (!attempt.created_at) return false
+    const date = new Date(attempt.created_at)
+    return !Number.isNaN(date.getTime()) && date.getHours() < 4
+  })
+
+  const scantronCount = input.mockExams.filter(exam =>
+    exam.status === 'submitted' && exam.total_items === 100 && exam.duration_minutes > 0
+  ).length
+
+  const correctQualityQuestionIds = new Set<string>()
+  for (const attempt of input.attempts) {
+    if (!attempt.practice_item_id || !attempt.is_correct) continue
+    const itemText = subjectTextByItem.get(attempt.practice_item_id) || ''
+    const subjectText = `${attempt.subject} ${itemText}`
+    if (matchesTerms(subjectText, qualitySubjectTerms)) {
+      correctQualityQuestionIds.add(attempt.practice_item_id)
     }
   }
 
-  const correctlyAnswered = (topic: keyof typeof topicTerms) => {
-    let count = 0
-    for (const [itemId, questionAttempts] of attemptsByItem) {
-      if (matchesTopic(itemId, topicTerms[topic]) && questionAttempts.some(attempt => attempt.is_correct)) count += 1
-    }
-    return count
-  }
+  const masteredCards = input.flashcards.filter(card =>
+    (card.last_quality ?? 0) >= 4 && (card.repetitions ?? 0) >= 3
+  ).length
+  const clinicalQuizCount = input.practiceSessions.filter(session =>
+    session.completed_at !== null
+      && (session.score ?? 0) >= 85
+      && session.practice_item_ids.some(id => {
+        const item = practiceItemsById.get(id)
+        return item !== undefined && matchesTerms(item.subject, ['pharmacology', 'clinical pharmacy'])
+      })
+  ).length
+  const sharedReviewerCount = new Set(input.sharedReviewerIds).size
 
-  const attemptedQuestions = (topic: keyof typeof topicTerms) => {
-    let count = 0
-    for (const itemId of attemptsByItem.keys()) {
-      if (matchesTopic(itemId, topicTerms[topic])) count += 1
-    }
-    return count
+  const examItemsById = new Map<string, ProgressMockExamItem[]>()
+  for (const item of input.mockExamItems) {
+    const items = examItemsById.get(item.exam_id) || []
+    items.push(item)
+    examItemsById.set(item.exam_id, items)
   }
+  const passedPhleExam = input.mockExams.some(exam => {
+    if (exam.status !== 'submitted' || exam.total_items !== 100 || (exam.score ?? 0) < 75) return false
+    const items = examItemsById.get(exam.id) || []
+    if (items.length !== 100 || items.some(item => item.is_correct === null)) return false
 
-  const mcqStats = (topic: 'pharmacology' | 'medchem') => {
-    let answered = 0
-    let correct = 0
-    for (const [itemId, attempt] of latestAttemptByItem) {
-      if (itemsById.get(itemId)?.type !== 'mcq' || !matchesTopic(itemId, topicTerms[topic])) continue
-      answered += 1
-      if (attempt.is_correct) correct += 1
+    const moduleResults = new Map<string, { correct: number; total: number }>()
+    for (const item of items) {
+      const result = moduleResults.get(item.subject) || { correct: 0, total: 0 }
+      result.total += 1
+      if (item.is_correct) result.correct += 1
+      moduleResults.set(item.subject, result)
     }
-    return { answered, correct, accuracy: answered ? (correct / answered) * 100 : 0 }
-  }
+    return moduleResults.size > 0
+      && [...moduleResults.values()].every(result => (result.correct / result.total) * 100 >= 50)
+  })
 
-  const pharmacology = mcqStats('pharmacology')
-  const medchem = mcqStats('medchem')
-  const compoundingQuestionsCorrect = correctlyAnswered('compounding')
-  const clinicalQuestionsAttempted = attemptedQuestions('clinical')
   const streakDays = Math.max(0, Math.floor(input.currentStreakDays || 0))
-  const reviewedCards = input.flashcards.filter(card => card.last_reviewed_at).length
-  const studyProgress = (
-    Math.min(streakDays, 14) / 14
-    + Math.min(reviewedCards, 300) / 300
-  ) / 2
-  const topicQuestionProgress = (answered: number, accuracy: number, targetAccuracy: number) =>
-    Math.min(100, (answered / 10) * 100, (accuracy / targetAccuracy) * 100)
-
-  const modesByMaterial = new Map<string, Set<string>>()
-  const allowedModes = input.track === 'course' ? courseStudyModes : boardStudyModes
-  for (const item of input.practiceItems) {
-    if (!item.material_id || !allowedModes.has(item.type)) continue
-    const modes = modesByMaterial.get(item.material_id) || new Set<string>()
-    modes.add(item.type)
-    modesByMaterial.set(item.material_id, modes)
-  }
-  for (const card of input.flashcards) {
-    if (!card.material_id) continue
-    const modes = modesByMaterial.get(card.material_id) || new Set<string>()
-    modes.add('flashcards')
-    modesByMaterial.set(card.material_id, modes)
-  }
-  let totalStudyModes = 0
-  let completedStudyModes = 0
-  let reviewersWithStudyModes = 0
-  for (const material of input.reviewMaterials) {
-    const modes = modesByMaterial.get(material.id)
-    if (!modes?.size) continue
-    reviewersWithStudyModes += 1
-    const completed = new Set(input.completedModesByMaterial[material.id] || [])
-    for (const mode of modes) {
-      totalStudyModes += 1
-      if (completed.has(mode)) completedStudyModes += 1
-    }
-  }
 
   return {
-    'study-consistency': {
-      percentage: percentage(studyProgress * 100),
-      detail: `${Math.min(streakDays, 14)} / 14 study days · ${Math.min(reviewedCards, 300)} / 300 flashcards reviewed`,
-    },
-    'otc-error-recovery': {
-      percentage: percentage((recoveredQuestions / 50) * 100),
-      detail: `${Math.min(recoveredQuestions, 50)} / 50 previously missed questions answered correctly`,
-    },
-    'compounding-math': {
-      percentage: percentage((compoundingQuestionsCorrect / 30) * 100),
-      detail: `${Math.min(compoundingQuestionsCorrect, 30)} / 30 reviewer questions answered correctly`,
-    },
-    'pharmacology-micro': {
-      percentage: percentage(topicQuestionProgress(pharmacology.answered, pharmacology.accuracy, 90)),
-      detail: `${pharmacology.correct} / ${pharmacology.answered} MCQs correct · 90% accuracy target`,
-    },
-    'medchem-kinetics': {
-      percentage: percentage(topicQuestionProgress(medchem.answered, medchem.accuracy, 100)),
-      detail: `${medchem.correct} / ${medchem.answered} MCQs correct · 100% accuracy target`,
-    },
-    'clinical-therapeutics': {
-      percentage: percentage((clinicalQuestionsAttempted / 25) * 100),
-      detail: `${Math.min(clinicalQuestionsAttempted, 25)} / 25 reviewer questions answered`,
-    },
-    'course-mastery': {
-      percentage: totalStudyModes ? percentage((completedStudyModes / totalStudyModes) * 100) : 0,
-      detail: totalStudyModes
-        ? `${completedStudyModes} / ${totalStudyModes} available study modes completed across ${reviewersWithStudyModes} reviewer${reviewersWithStudyModes === 1 ? '' : 's'}`
-        : 'Upload a reviewer and generate study sets to start progress',
-    },
+    'puyat-survivor': earlyAttempt
+      ? trackedProgress('puyat-survivor', 1, 'A quiz attempt was recorded between 12:00 AM and 4:00 AM.')
+      : trackedProgress('puyat-survivor', 0, 'No quiz attempts recorded between 12:00 AM and 4:00 AM yet.'),
+    'scantron-ready': trackedProgress(
+      'scantron-ready',
+      scantronCount,
+      `${scantronCount} submitted timed 100-item mock ${scantronCount === 1 ? 'quiz' : 'quizzes'}.`,
+    ),
+    'block-section-hero': input.sharedReviewersAvailable
+      ? trackedProgress(
+        'block-section-hero',
+        sharedReviewerCount,
+        `${Math.min(sharedReviewerCount, 3)} / 3 distinct reviewers shared with friends.`,
+      )
+      : unavailableProgress(
+        `Reviewer share history could not be read (${input.sharedReviewersError || 'database access is not configured'}). Apply supabase/migrations/202611300001_achievement_progress_tracking.sql, then reload.`,
+      ),
+    'clinical-ward-rph': input.practiceSessionsAvailable
+      ? trackedProgress(
+        'clinical-ward-rph',
+        clinicalQuizCount,
+        `${Math.min(clinicalQuizCount, 5)} / 5 completed quizzes at 85% or higher under Pharmacology or Clinical Pharmacy.`,
+      )
+      : unavailableProgress(
+        `Practice session history could not be read (${input.practiceSessionsError || 'database access is not configured'}). Apply supabase/migrations/202611300001_achievement_progress_tracking.sql, then reload.`,
+      ),
+    'zero-defect-qa': trackedProgress(
+      'zero-defect-qa',
+      correctQualityQuestionIds.size,
+      `${Math.min(correctQualityQuestionIds.size, 50)} / 50 distinct QC, QA, analysis, or manufacturing questions correct.`,
+    ),
+    'cum-laude-grind': trackedProgress(
+      'cum-laude-grind',
+      streakDays,
+      `${Math.min(streakDays, 30)} / 30 consecutive study days. Roadmap completion history is not recorded.`,
+    ),
+    'panunumpa-ready': passedPhleExam
+      ? trackedProgress('panunumpa-ready', 1, 'A submitted 100-item PhLE simulation met the overall and module score targets.')
+      : trackedProgress('panunumpa-ready', 0, 'Pass a submitted 100-item PhLE simulation with ≥75% overall and ≥50% in every module.'),
+    'future-topnotcher': trackedProgress(
+      'future-topnotcher',
+      masteredCards,
+      `${Math.min(masteredCards, 1000)} / 1,000 flashcards with 3+ reviews and a latest recall rating of 4 or higher.`,
+    ),
   }
 }

@@ -1,13 +1,15 @@
-import { lazy, useEffect } from 'react'
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { lazy, useEffect, type ReactNode } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Layout, AuthLayout } from '@/components/Layout'
 import { ProtectedRoute, PublicOnly } from '@/components/ProtectedRoute'
+import { useAuth } from '@/context/AuthContext'
 import LoginPage from '@/pages/LoginPage'
 import RegisterPage from '@/pages/RegisterPage'
 import LandingPage from '@/pages/LandingPage'
 
 const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const BoardExamDashboardPage = lazy(() => import('@/pages/BoardExamDashboardPage'))
 const MyReviewersPage = lazy(() => import('@/pages/MyReviewersPage'))
 const ReviewerPage = lazy(() => import('@/pages/ReviewerPage'))
 const PracticePage = lazy(() => import('@/pages/PracticePage'))
@@ -17,7 +19,18 @@ const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage'))
 const FriendsPage = lazy(() => import('@/pages/FriendsPage'))
 const AchievementsPage = lazy(() => import('@/pages/AchievementsPage'))
 const SideBySideReader = lazy(() => import('@/pages/SideBySideReader'))
-const GameModePage = lazy(() => import('@/pages/GameModePage'))
+const RxRunner = lazy(() => import('@/components/RxRunner'))
+const StudyToolsPage = lazy(() => import('@/pages/StudyToolsPage'))
+
+function BoardExamModeRoute({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  return profile?.track === 'course' ? <Navigate to="/dashboard" replace /> : children
+}
+
+function StudyModeRoute({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  return profile?.track === 'board' ? <Navigate to="/board-exam" replace /> : children
+}
 
 export default function App() {
   const location = useLocation()
@@ -70,7 +83,21 @@ export default function App() {
         element={
           <Layout>
             <ProtectedRoute>
-              <DashboardPage />
+              <StudyModeRoute>
+                <DashboardPage />
+              </StudyModeRoute>
+            </ProtectedRoute>
+          </Layout>
+        }
+      />
+      <Route
+        path="/board-exam"
+        element={
+          <Layout>
+            <ProtectedRoute>
+              <BoardExamModeRoute>
+                <BoardExamDashboardPage />
+              </BoardExamModeRoute>
             </ProtectedRoute>
           </Layout>
         }
@@ -110,7 +137,9 @@ export default function App() {
         element={
           <Layout>
             <ProtectedRoute>
-              <MockExamPage />
+              <BoardExamModeRoute>
+                <MockExamPage />
+              </BoardExamModeRoute>
             </ProtectedRoute>
           </Layout>
         }
@@ -180,7 +209,17 @@ export default function App() {
         element={
           <Layout focus>
             <ProtectedRoute>
-              <GameModePage />
+              <RxRunner />
+            </ProtectedRoute>
+          </Layout>
+        }
+      />
+      <Route
+        path="/study-tools"
+        element={
+          <Layout>
+            <ProtectedRoute>
+              <StudyToolsPage />
             </ProtectedRoute>
           </Layout>
         }

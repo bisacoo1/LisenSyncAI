@@ -103,7 +103,7 @@ export default function LoginPage() {
         </Button>
       </form>
       <div className="auth-form-bottom">
-        Your pharmacy journey starts here.{' '}
+        Start preparing for your BS Pharmacy courses and PhLE.{' '}
         <Link to="/register">
           Create an account <Icon name="arrow-right" size={15} />
         </Link>

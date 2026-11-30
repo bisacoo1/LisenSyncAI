@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import liloAvatar from '@/assets/lilo-chat-avatar.png'
 import { chatWithLilo } from '@/lib/ai'
 import { findAppDestination, type AppDestination } from '@/lib/appNavigation'
+import { TtsMascot } from '@/components/ui'
 import type { BoardProgramKey, StudyTrack } from '@/types'
 
 interface FloatingLiloChatProps {
@@ -209,7 +209,7 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
       setQuestion('')
     } catch (requestError) {
       setMessages(current => current.filter(entry => entry.id !== userMessage.id))
-      setError(requestError instanceof Error ? requestError.message : 'Lilo could not respond. Please try again.')
+      setError(requestError instanceof Error ? requestError.message : 'Dr. Hoot could not respond. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -233,9 +233,11 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
             className="ask-lilo-header"
             onPointerDown={startDragging}
           >
-            <img className="ask-lilo-header-avatar" src={liloAvatar} alt="" draggable={false} />
+            <span className="ask-lilo-header-avatar lilo-equipped-avatar">
+              <TtsMascot size={48} variant="round" />
+            </span>
             <div className="ask-lilo-header-copy">
-              <strong id="ask-lilo-title">Ask Lilo</strong>
+              <strong id="ask-lilo-title">Ask Dr. Hoot</strong>
               <span>Your Pharmacy study companion</span>
             </div>
             <button
@@ -246,15 +248,15 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
             >
               Clear chat
             </button>
-            <button className="ask-lilo-close" type="button" onClick={closeChat} aria-label="Close Ask Lilo chat">
+            <button className="ask-lilo-close" type="button" onClick={closeChat} aria-label="Close Ask Dr. Hoot chat">
               ×
             </button>
           </header>
 
-          <div className="ask-lilo-messages" ref={conversationRef} role="log" aria-label="Chat with Lilo" aria-live="polite">
+          <div className="ask-lilo-messages" ref={conversationRef} role="log" aria-label="Chat with Dr. Hoot" aria-live="polite">
             {messages.length === 0 && (
               <div className="ask-lilo-message ask-lilo-message--assistant">
-                <p>Hi! I’m Lilo. Ask me about Pharmacy or where to find a feature.</p>
+                <p>Hi! I’m Dr. Hoot. Ask me about Pharmacy or where to find a feature.</p>
               </div>
             )}
             {messages.map(message => (
@@ -276,14 +278,14 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
             ))}
             {isLoading && (
               <div className="ask-lilo-message ask-lilo-message--assistant" role="status">
-                <p>Lilo is thinking…</p>
+                <p>Dr. Hoot is thinking…</p>
               </div>
             )}
             {error && <p className="ask-lilo-error" role="alert">{error}</p>}
           </div>
 
           <form className="ask-lilo-form" onSubmit={sendQuestion}>
-            <label className="sr-only" htmlFor="ask-lilo-question">Ask Lilo a question</label>
+            <label className="sr-only" htmlFor="ask-lilo-question">Ask Dr. Hoot a question</label>
             <input
               id="ask-lilo-question"
               ref={inputRef}
@@ -303,12 +305,12 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
       )}
 
       <div className="ask-lilo-launcher-row">
-        {!isOpen && <span className="ask-lilo-launcher-label" aria-hidden="true">Ask Lilo</span>}
+        {!isOpen && <span className="ask-lilo-launcher-label" aria-hidden="true">Ask Dr. Hoot</span>}
         <button
           ref={launcherRef}
           className="ask-lilo-launcher"
           type="button"
-          aria-label={isOpen ? 'Close Ask Lilo chat' : 'Open Ask Lilo chat'}
+          aria-label={isOpen ? 'Close Ask Dr. Hoot chat' : 'Open Ask Dr. Hoot chat'}
           title="Drag to move"
           aria-expanded={isOpen}
           aria-controls="ask-lilo-chat-panel"
@@ -323,7 +325,9 @@ export default function FloatingLiloChat({ program, track }: FloatingLiloChatPro
             isOpen ? closeChat() : setIsOpen(true)
           }}
         >
-          <img src={liloAvatar} alt="" draggable={false} />
+          <span className="lilo-equipped-avatar">
+            <TtsMascot size={60} variant="round" />
+          </span>
         </button>
       </div>
     </div>

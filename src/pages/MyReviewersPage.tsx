@@ -11,7 +11,7 @@ import type { ReviewMaterial, UserSubject } from '@/types'
 import { AnimatedNumber, Badge, Button, Card, CardContent, CardHeader, EmptyState, Icon, Input, Modal, Select, Skeleton, type IconName, useToast } from '@/components/ui'
 import { WorkspacePageHeader } from '@/components/WorkspacePageHeader'
 
-type ReviewerStudyMode = 'flashcards' | 'mcq' | 'diagnosis' | 'sequence' | 'enumeration' | 'identification'
+type ReviewerStudyMode = 'flashcards' | 'mcq' | 'diagnosis' | 'sequence' | 'enumeration' | 'identification' | 'calculation'
 type ModeCounts = Partial<Record<ReviewerStudyMode, number>>
 type ReviewerEntry = { material: ReviewMaterial; modeCounts: ModeCounts; folderName: string }
 type ReviewerShareTarget = { title: string; materialIds: string[] }
@@ -25,6 +25,7 @@ type StudyModeOption = {
 const boardStudyModes: StudyModeOption[] = [
   { type: 'flashcards', title: 'Study Mode', description: 'Review flashcards and check your recall.', icon: 'book-open' },
   { type: 'mcq', title: 'Exam Mode', description: 'Answer multiple-choice questions and see your score.', icon: 'file-text' },
+  { type: 'calculation', title: 'Calculations', description: 'Solve pharmacy problems and apply formulas.', icon: 'calculator' },
   { type: 'diagnosis', title: 'Diagnosis', description: 'Recall clinical concepts from a prompt.', icon: 'brain' },
   { type: 'sequence', title: 'Sequence', description: 'Put steps and priorities in the right order.', icon: 'chevron-up-down' },
 ]
@@ -32,6 +33,7 @@ const boardStudyModes: StudyModeOption[] = [
 const courseStudyModes: StudyModeOption[] = [
   { type: 'flashcards', title: 'Study Mode', description: 'Review flashcards and check your recall.', icon: 'book-open' },
   { type: 'mcq', title: 'Exam Mode', description: 'Answer multiple-choice questions and see your score.', icon: 'file-text' },
+  { type: 'calculation', title: 'Calculations', description: 'Solve pharmacy problems and apply formulas.', icon: 'calculator' },
   { type: 'identification', title: 'Identification', description: 'Type answers from memory.', icon: 'search' },
   { type: 'enumeration', title: 'Enumeration', description: 'Recall the items in a list.', icon: 'list-checks' },
 ]
@@ -57,7 +59,7 @@ function setReviewerDeletionPending(materialId: string, pending: boolean, delete
 
 function isReviewerStudyMode(value: string): value is ReviewerStudyMode {
   return value === 'flashcards' || value === 'mcq' || value === 'diagnosis' ||
-    value === 'sequence' || value === 'enumeration' || value === 'identification'
+    value === 'sequence' || value === 'enumeration' || value === 'identification' || value === 'calculation'
 }
 
 function getErrorMessage(error: unknown) {
@@ -116,11 +118,12 @@ export default function MyReviewersPage() {
       setLoading(true)
       setError(null)
       try {
+        const activeTrack = profile?.track || 'board'
         const [materialsResult, flashcardsResult, practiceResult, foldersResult] = await Promise.all([
-          supabase.from('review_materials').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-          supabase.from('flashcards').select('material_id').eq('user_id', userId),
-          supabase.from('practice_items').select('material_id,type').eq('user_id', userId),
-          supabase.from('user_subjects').select('*').eq('user_id', userId).order('name'),
+          supabase.from('review_materials').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('created_at', { ascending: false }),
+          supabase.from('flashcards').select('material_id').eq('user_id', userId).eq('study_track', activeTrack),
+          supabase.from('practice_items').select('material_id,type').eq('user_id', userId).eq('study_track', activeTrack),
+          supabase.from('user_subjects').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('name'),
         ])
         if (materialsResult.error) throw new Error(materialsResult.error.message)
         if (flashcardsResult.error) throw new Error(flashcardsResult.error.message)
@@ -431,7 +434,7 @@ export default function MyReviewersPage() {
     try {
       const { data, error: insertError } = await supabase
         .from('user_subjects')
-        .insert({ user_id: profile.id, name })
+        .insert({ user_id: profile.id, name, study_track: profile.track || 'board' })
         .select('*')
         .single()
       if (insertError) throw new Error(insertError.message)
@@ -819,7 +822,7 @@ export default function MyReviewersPage() {
             description={libraryView === 'decks'
               ? 'Open a deck to choose a study mode, or move it into a subject folder.'
               : libraryView === 'subjects'
-                ? 'Open a subject folder to see the study decks organized inside it.'
+                ? 'Open a subject folder to see its study decks.'
                 : fromStudyMode && requestedModeOption
                   ? `Choose a subject and reviewer. We’ll open it directly in ${requestedModeOption.title} when that set is available.`
                   : 'Choose Study Decks to browse your reviewer decks, or Subjects to organize them into folders.'}
@@ -959,7 +962,7 @@ export default function MyReviewersPage() {
                   <span className="reviewer-library-entry-count">
                     {loading ? 'Loading…' : error ? 'Unavailable' : `${studyDecks.length} ${studyDecks.length === 1 ? 'deck' : 'decks'}`}
                   </span>
-                  <span>Browse your reviewer decks and generated study modes.</span>
+                  <span>Open saved decks in flashcard or practice mode.</span>
                 </span>
                 <Icon name="chevron-right" size={18} />
               </button>
@@ -975,7 +978,7 @@ export default function MyReviewersPage() {
                   <span className="reviewer-library-entry-count">
                     {loading ? 'Loading…' : error ? 'Unavailable' : `${visibleFolders.length} ${visibleFolders.length === 1 ? 'folder' : 'folders'}`}
                   </span>
-                  <span>Open a subject folder to see the decks organized inside it.</span>
+                  <span>Browse your study decks by subject folder.</span>
                 </span>
                 <Icon name="chevron-right" size={18} />
               </button>

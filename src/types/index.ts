@@ -67,6 +67,7 @@ export interface UserSubject {
   id: string
   user_id: string
   name: string
+  study_track?: StudyTrack
   created_at?: string
 }
 
@@ -76,6 +77,7 @@ export interface ReviewMaterial {
   title: string
   board_program: BoardProgramKey
   subject: string
+  study_track?: StudyTrack
   subject_folder_id?: string | null
   source_filename: string | null
   file_uri: string | null
@@ -91,6 +93,7 @@ export interface Flashcard {
   material_id: string | null
   board_program: BoardProgramKey
   subject: string
+  study_track?: StudyTrack
   front: string
   back: string
   hint?: string | null
@@ -102,7 +105,7 @@ export interface Flashcard {
   last_quality?: number | null
 }
 
-export type PracticeType = 'mcq' | 'diagnosis' | 'sequence' | 'flashcard_drill' | 'enumeration' | 'identification'
+export type PracticeType = 'mcq' | 'diagnosis' | 'sequence' | 'flashcard_drill' | 'enumeration' | 'identification' | 'calculation'
 
 export interface EnumerationAnswer { items: string[] }
 
@@ -124,15 +127,26 @@ export interface SequenceQuestion {
 }
 export interface SequenceAnswer { order: string[] }
 
+export interface CalculationQuestion {
+  stem: string
+  formula: string
+  resultUnit: string
+}
+export interface CalculationAnswer {
+  value: number
+  precision: number
+}
+
 export interface PracticeItem {
   id: string
   user_id?: string
   material_id: string | null
   board_program: BoardProgramKey
   subject: string
+  study_track?: StudyTrack
   type: PracticeType
-  question: McqQuestion | DiagnosisQuestion | SequenceQuestion | Record<string, unknown>
-  answer: McqAnswer | DiagnosisAnswer | SequenceAnswer | EnumerationAnswer | Record<string, unknown>
+  question: McqQuestion | DiagnosisQuestion | SequenceQuestion | CalculationQuestion | Record<string, unknown>
+  answer: McqAnswer | DiagnosisAnswer | SequenceAnswer | EnumerationAnswer | CalculationAnswer | Record<string, unknown>
   rationale: string | null
   hint?: string | null
   difficulty?: string
@@ -144,6 +158,7 @@ export interface Attempt {
   practice_item_id: string | null
   board_program: BoardProgramKey
   subject: string
+  study_track?: StudyTrack
   type: PracticeType | string
   user_response: unknown
   is_correct: boolean

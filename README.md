@@ -1,111 +1,335 @@
 # Pharmora AI
 
-Pharmora AI is a study companion for BS Pharmacy students and Pharmacist Licensure Examination (PhLE) candidates. It turns reviewers into practice material, tracks study progress, and provides a timed board-exam simulation.
+Pharmora AI is a pharmacy study workspace for BS Pharmacy learners and Pharmacist Licensure Examination (PhLE) candidates. It converts reviewer materials into practice, combines spaced repetition with multiple study modes, tracks performance, and prepares learners for a timed PhLE simulation.
 
-## Product direction
+The app uses one Supabase account for both **Study Mode** and **Board Exam Mode**. Learners can switch modes without creating another account or losing study progress.
 
-The product should use **one account and one sign-in experience**. Course Mode is the primary study workspace, and the PhLE mock board exam should be available as a function inside that workspace—not as a separate PhLE account.
+## Feature overview
 
-The current app already uses a shared email/password authentication system, but registration and onboarding still ask users to choose between a **Course** and **Board exam** study track. That choice currently changes some labels, study tools, analytics, and navigation; the mock exam is currently exposed on the board track. This distinction is the remaining product flow to consolidate.
+### Account and profile
 
-## Features
+- Email/password registration and sign-in through Supabase Auth.
+- Protected workspace routes and per-user study data.
+- Public landing, login, registration, onboarding, and workspace layouts.
+- Profile setup with:
+  - Display name
+  - Study track: **Study Mode** or **Board Exam Mode**
+  - Pharmacy program
+  - Optional target exam date
+- Preset avatar selection, uploaded profile photos, and selectable avatar borders.
+- Persistent light and dark interface themes.
+- Switchable Study Mode and Board Exam Mode using the sidebar mode control.
+- XP, level, current streak, longest streak, and daily activity progress stored on the learner profile.
 
-### Accounts and study setup
+### Reviewer library
 
-- Register and sign in with one account.
-- Complete an initial profile with a name, study track, and optional PhLE target date; choose a preset avatar or upload a profile photo and select an avatar border.
-- Use a protected workspace with a dashboard and saved study data.
-- Choose a light or dark workspace theme.
+- Upload PDF, DOCX, PPT/PPTX, and supported image files: JPG, JPEG, PNG, WebP, HEIC, and HEIF.
+- Upload through file selection, camera capture, or photo library.
+- Paste study notes directly as text.
+- Automatic title suggestions and editable reviewer titles.
+- Private 10 MB reviewer uploads with private Supabase Storage and row-level security.
+- Automatic source text extraction for supported files and pasted material.
+- Scan/image-only PDFs receive only any text that the extraction process can read.
+- Create, rename, move, and delete subject folders.
+- Move reviewer materials between folders.
+- Browse saved reviewers by subject folder or reviewer set.
+- Edit reviewer details and deck content.
+- Remove reviewers or folders with an undo window.
+- Open saved reviewers in a side-by-side document reader.
+- Share generated study sets with friends or study groups.
+- Shared decks contain generated flashcards and practice items, while private source files and extracted source text remain private.
 
-### Reviewers and study materials
+### AI reviewer generation
 
-- Upload PDF, DOCX, PPT/PPTX, and image materials (JPG/JPEG, PNG, WebP, HEIC, or HEIF), use a camera or photo library, or paste notes as text.
-- Save uploaded materials as reviewers in a private account library.
-- In the current Course Mode, saving course material automatically generates flashcards, multiple-choice questions, identification prompts, and enumeration questions when AI generation is configured.
-- In the current Board exam track, assign a reviewer to a PhLE subject and generate flashcards and practice questions for that subject.
-- Create subject folders, move reviewer sets between folders, and open a reviewer in the side-by-side reader.
-- Share generated reviewer study sets with friends. Sharing copies the generated questions and flashcards; it does not share the uploaded source file or extracted source text.
+AI generation is available when `VITE_GEMINI_API_KEY` is configured. Optionally, configure OpenRouter as a text-only fallback if the configured Gemini models are unavailable.
 
-### Practice and study tools
+OpenRouter fallback configuration:
 
-Choose a reviewer and study set from **My Reviewers**, or start a practice session from the dashboard:
+- `VITE_OPENROUTER_API_KEY`: OpenRouter API key
+- `VITE_OPENROUTER_MODELS`: comma-separated model IDs to try in order
 
-- **Study Mode:** Review flashcards with spaced-repetition scheduling and due-card tracking.
-- **Exam Mode:** Answer multiple-choice questions, receive grading, and review explanations.
-- **Diagnosis:** Recall a clinical concept from a scenario or prompt.
-- **Sequence:** Put steps or priorities in the correct order.
-- **Identification:** Type a term or concept from memory (Course Mode).
-- **Enumeration:** Recall the requested items in a list (Course Mode).
+The fallback receives text prompts only. Uploaded PDFs, DOCX files, and images still require Gemini to extract or read their contents before fallback models can generate study sets.
 
-Available modes depend on the generated study material and the current study track. Practice sessions update the learner’s progress and analytics.
+In **Study Mode**, uploading or saving a course reviewer can generate:
+
+- Flashcards
+- Multiple-choice questions
+- Pharmaceutical calculation drills
+- Enumeration questions
+- Identification questions
+
+In **Board Exam Mode**, reviewer upload and generation can produce:
+
+- Flashcards
+- Pharmaceutical calculation drills
+- PhLE-style situational multiple-choice questions
+- Clinical and concept diagnosis prompts
+- Priority and sequence questions
+
+The app can also:
+
+- Suggest a reviewer title
+- Classify board materials by PhLE module
+- Generate or regenerate one selected study set
+- Generate pharmaceutical drug-comparison matrices
+
+The core account, reviewer, and progress surfaces remain available when AI is not configured. AI-dependent actions report a clear configuration error.
+
+### Practice and recall
+
+Start practice from My Reviewers, the dashboard, subject folders, or weak-area recommendations.
+
+Available study modes:
+
+- **Flashcards:** Reveal the answer and rate recall as Again, Hard, Good, or Easy.
+- **Multiple Choice:** Choose an answer and review exact grading and rationale.
+- **Calculations:** Enter a numerical answer for pharmaceutical calculation items.
+- **Enumeration:** Recall a required list of items from memory.
+- **Identification:** Type the term or concept requested by the prompt.
+- **Diagnosis:** Interpret a scenario or clinical concept.
+- **Sequence:** Arrange steps or priorities in the correct order.
+
+Before practice, due flashcards are checked where the selected mode requires a completed review queue. Sessions:
+
+- Load material-specific or subject-specific questions
+- Support a review-queue filter for missed items
+- Save question attempts and flashcard ratings
+- Update XP and profile progress
+- Track mode completion for a reviewer
+- Unlock another available mode after the selected session is complete
+- Display session accuracy and weak-card or weak-question feedback
+
+Flashcards use spaced-repetition scheduling with due-card tracking, review quality, ease factor, interval, and repetition counts.
+
+### Dashboard and personalized roadmap
+
+The dashboard summarizes:
+
+- Current streak and personal longest streak
+- Daily study goal and items completed today
+- Practice accuracy
+- XP and level progress
+- Due flashcards
+- Recent practice activity
+- Subject or module performance
+- Mock-exam status where applicable
+- In-progress and resume-study state
+
+The daily roadmap provides ordered study steps and can be refreshed with Gemini:
+
+- Review due flashcards
+- Practice the selected focus subject or weak module
+- Reinforce weak areas
+- Continue an already started roadmap focus
+- Resume the most recent practice session
+
+Roadmap priorities can be based on weak subjects, due work, reviewer coverage, or AI-selected rationale.
+
+### Analytics and weak-area targeting
+
+The Analytics page separates course and board preparation views.
+
+Study Mode analytics include:
+
+- Overall practice accuracy
+- Accuracy by user subject
+- Recent accuracy changes
+- Strongest and weakest subjects
+- Practice attempts over the last 7 days
+- Accuracy by flashcard, MCQ, calculation, enumeration, and identification mode
+- Direct links to practice a weak subject or generated study set
+
+Board Exam Mode analytics include:
+
+- Mock-exam readiness
+- Submitted mock scores
+- Recent mock-exam history
+- Change from the previous submitted exam
+- Module/subsubject performance
+- Weak PhLE modules
+- Separate tracking of ordinary practice attempts
 
 ### PhLE mock board exam
 
-The current board-track mock exam is a 660-minute timed simulation across six PhLE modules, weighted to the PRC Table of Specifications. It draws from the learner’s generated practice bank, hides answers and rationales until submission or time expiry, and shows results with answer explanations afterward. The current pass rule is at least 75% overall, with no module below 50%. Results contribute to readiness analytics.
+Board Exam Mode includes a bundled 30-question timed PhLE practice simulation:
 
-As part of the product direction above, this exam should become available from Course Mode under the same account, rather than depending on a separate board-track entry flow.
+- 5 items from each of 6 PhLE modules
+- 30 total questions
+- Configurable duration from the current pharmacy program settings
+- In-progress exam resume
+- Local draft answer persistence
+- Server-side answer submission
+- Hidden rationales until submission or time expiry
+- Automatic submission when the timer expires
+- Submission confirmation
+- Numeric, MCQ, and sequence-style answer rendering
+- Detailed results, module performance, and answer review
 
-### Dashboard, analytics, and progress
+The current pass rule requires:
 
-- See daily study goals, current and longest streaks, due flashcards, and a personalized study roadmap with an optional AI-selected focus area.
-- Review course-subject trends or PhLE readiness, depending on the selected track.
-- Track practice accuracy by subject/module and by study mode, see recent changes, identify weak areas, and return to targeted practice.
-- Earn XP and levels through study activity; progress is stored with the learner profile.
-- Review seven achievement milestones and their completion progress.
+- At least 75% overall
+- No module below 50%
 
-### Game mode
+Submitted scores contribute to Board Exam readiness analytics and profile XP. An in-progress simulation can be resumed from the dashboard or mock-exam page.
 
-**Rx Runner** is an arcade-style study game. Learners move between lanes, jump, or slide to avoid obstacles and answer multiple-choice checkpoints created from their practice material. Sound can be toggled, and a run can be restarted after it ends. Generated MCQ checkpoints are required to unlock the game.
+### Rx Runner game
 
-### Friends and leaderboards
+Rx Runner is a 3D arcade study game:
 
-- Browse weekly or monthly study leaderboards (Philippine time) and view learner profiles.
-- Send, accept, decline, or remove friend connections.
-- Share a reviewer or a subject folder’s generated study sets with a friend.
+- Three-lane character movement
+- Jump and slide actions
+- Touch, keyboard, and swipe controls
+- Obstacles and collectible items
+- Multiple game worlds
+- Timed MCQ checkpoints every 50 distance units
+- 20-second MCQ answers
+- Lives, combo, score, and run distance
+- Pause and resume
+- Restart after game over
+- Generated MCQs as the question source
+- Optional mascot question narration
+- Toggleable sound effects
+- An MCQ material or subject must be available to start the run
 
-### AI reading and help
+### Study tools
 
-- Read a saved reviewer alongside an AI study assistant.
-- Select document text to request an AI explanation or save a highlight.
-- Ask follow-up questions about the reviewer in the reader, or open **Ask Lilo** for Pharmacy study help and navigation guidance.
-- Use AI-generated reviewer content and answers only when a valid Gemini API key is configured.
+The Study Tools workspace contains:
+
+- **Calculator:** Evaluate basic pharmacy study expressions.
+- **Rx checker:** Review generic-name, dangerous-drug, S-2, look-alike, contraindication, display-name, and intended-use checks.
+- **Drug matrix:** Generate and reveal a drug-comparison table from a selected reviewer or topic.
+- **Oral revalida:** Run a timed verbal-practice prompt with Dr. Hoot narration and follow-up questions.
+- **Block groups:** Create study blocks, join cloud-backed block membership, and merge reviewer decks into a block.
+- **Cheat sheets:** Quick-reference lists for antidotes, CYP450 inducers and inhibitors, and Philippine pharmacy laws.
+- **Offline pack:** Export saved reviewer text and flashcards as a JSON archive.
+
+The app also has a production service worker that caches the app shell and visited resources. Network-backed study data and authentication still require connectivity.
+
+### Side-by-side reviewer reader
+
+- Paginated document/text reader
+- Chat panel beside the reviewer
+- Select or highlight document text
+- Ask Gemini to explain selected text
+- Ask follow-up questions using the selected passage and chat context
+- Save highlights to Supabase
+- Reopen saved highlights and explanations
+- Clear all highlights for a reviewer
+- Chat and highlights can be used from desktop or mobile layouts
+- Reader chat is session-local and is not stored as a permanent conversation
+
+### Dr. Hoot AI assistant and speech
+
+- Floating **Ask Dr. Hoot** navigation and study-help panel
+- Shared Dr. Hoot wardrobe with layered outfits, pharmacy props, and a stethoscope toggle
+- Pharmacy-focused AI prompts and navigation guidance
+- AI-rationales in practice sessions
+- Saved study hints
+- Text-to-speech for questions, hints, rationales, oral revalida, and game checkpoints
+- Piper-based mascot voice support with browser-speech fallback
+- Speech loading, speaking, and mute controls
+
+AI speech and generation require appropriate browser support and valid Gemini configuration where Gemini is used.
+
+### Friends and group study
+
+- Search public learner profiles
+- Send, accept, decline, cancel, or remove friend connections
+- View friend requests and accepted friends
+- One-to-one chat with unread-message handling
+- Create study groups
+- Add selected friends to a study group
+- Group chat with unread-message handling
+- Share a reviewer or subject folder's generated study sets with a friend
+- Share multiple reviewers with a study group
+- Automatic chat notices after sharing
+- Public learner profile details and friend-action controls
+
+Chat and study-group activity use Supabase RPC-backed operations and row-level access controls.
+
+### Leaderboards
+
+- Weekly and monthly leaderboard periods
+- Philippine-time calendar period labels
+- Current learner rank and points
+- Public learner profile modal
+- Avatar, level, streak, accuracy, and board-ready profile details
+- Friend or request actions from leaderboard profiles
+
+Leaderboards award points for completed study activity and submitted simulations.
+
+### Achievements and rewards
+
+The app includes seven milestone achievements:
+
+- **Study Consistency:** Streak and flashcard-review threshold
+- **Review Queue Recovery:** Correct previously missed questions
+- **Compounding & Math:** Correct calculation and compounding practice
+- **Pharmacology & Micro:** High accuracy in pharmacology, kinetics, or microbiology
+- **MedChem & Kinetics:** Perfect accuracy in a qualifying MCQ set
+- **Clinical Therapeutics:** Complete clinical pharmacy or therapeutics practice
+- **Course Mastery:** Complete every available study mode for each reviewer
+
+Each achievement shows requirement and progress details. Completing milestones triggers the badge-pop celebration and sound where enabled. Unlockable mascot outfit previews are available on the Achievements page.
+
+The app also awards levels and XP, and includes level-up celebration overlays after qualifying practice or mock-exam submissions.
 
 ## Main user flow
 
-1. Visit the landing page and create an account. There is one shared authentication system; the current registration flow also selects a Course or Board exam study track.
-2. Sign in, then complete onboarding with a display name and optional exam date.
-3. Use the dashboard to see study priorities, progress, and links into the study workspace.
-4. Upload a reviewer, choose a file/photo or paste text, then save it. Generated study sets become available in My Reviewers.
-5. Organize reviewers into subject folders, choose a study mode, and complete practice or flashcard sessions.
-6. Check the dashboard and Analytics for accuracy, trends, weak subjects, streaks, and milestone progress; use those signals to choose what to study next.
-7. Connect with friends, compare leaderboard progress, and share generated study sets.
-8. For the current Board exam track, start the timed PhLE mock exam from the Mock Exam page. The intended consolidated flow is to access this same exam from Course Mode.
+1. Open the landing page and register or sign in.
+2. Complete onboarding and choose a display name, track, optional target date, and profile appearance.
+3. Upload or paste a reviewer, or start with an existing subject deck.
+4. Choose a flashcard or practice mode and complete a study session.
+5. Let due-card scheduling and review ratings determine the next spaced-repetition cycle.
+6. Use the dashboard roadmap and Analytics page to identify weak subjects or modules.
+7. Use the reviewer reader, Ask Dr. Hoot, hints, study tools, and oral revalida to reinforce difficult concepts.
+8. Enter a 30-item timed PhLE mock exam from Board Exam Mode.
+9. Share decks or chat with friends and study groups.
+10. Earn XP, levels, streaks, leaderboard points, and achievement milestones.
 
 ## Application routes
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Public landing page and study-track overview |
-| `/register`, `/login` | Shared account creation and sign-in |
-| `/onboarding` | Initial profile and study setup |
-| `/dashboard` | Daily study summary, roadmap, and progress |
-| `/reviewers` | Saved reviewer library and subject folders |
-| `/reviewer` | Upload materials and manage reviewer generation |
-| `/practice` | Flashcard and practice sessions |
-| `/mock` | Current PhLE mock exam flow |
-| `/side-by-side`, `/side-by-side/:materialId` | Reviewer reader, AI help, and highlights |
-| `/game` | Rx Runner game |
-| `/analytics` | Study performance and readiness insights |
-| `/leaderboard`, `/friends` | Learner rankings, profiles, and friend connections |
-| `/achievements` | Achievement milestones and progress |
+| `/` | Public landing page |
+| `/register`, `/login` | Account creation and sign-in |
+| `/onboarding` | Initial profile setup |
+| `/dashboard` | Course Study Mode overview and daily roadmap |
+| `/board-exam` | Board Exam Mode readiness dashboard |
+| `/reviewers` | Saved reviewer library, subject folders, and deck editor |
+| `/reviewer` | Upload documents, images, camera/photo input, or pasted text |
+| `/practice` | Flashcards and track-specific practice modes |
+| `/mock` | Timed 30-question PhLE mock exam |
+| `/side-by-side`, `/side-by-side/:materialId` | Reviewer reader, AI chat, and highlights |
+| `/game` | Rx Runner study game |
+| `/study-tools` | Calculator, Rx checker, drug matrix, oral revalida, blocks, and offline tools |
+| `/analytics` | Course or PhLE progress and weak-area analysis |
+| `/leaderboard` | Weekly and monthly learner rankings |
+| `/friends` | Friend connections, direct chat, groups, and reviewer sharing |
+| `/achievements` | Achievements, mascot previews, XP, and milestone progress |
 
-Workspace routes require authentication. The current track selection can affect which workspace features and navigation items appear.
+Workspace routes require authentication. Public routes exclude authenticated users through `PublicOnly`.
 
 ## Technology
 
-- React, TypeScript, and Vite
-- Supabase Auth, Postgres, Storage, and row-level security
-- Gemini API for AI-assisted study generation and help
+- React 18
+- TypeScript
+- Vite
+- React Router
+- Tailwind CSS and the app's shared component/CSS system
+- Supabase Auth
+- Supabase Postgres
+- Supabase Storage
+- Supabase RPC and row-level security
+- Gemini API for reviewer generation and study assistance
+- Piper TTS web worker with browser speech fallback
+- Three.js for the 3D Rx Runner game
+- Vitest and TypeScript test suites
+- Lets Icons SVG icon set
+
+### Icon attribution
+
+Icon artwork is from [Lets Icons by Leonid Tsvetkov](https://github.com/BoogieMonsta/lets-icons), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app controls icon sizing and color.
 
 ## Local setup
 
@@ -113,68 +337,72 @@ Workspace routes require authentication. The current track selection can affect 
 
 - Node.js and npm
 - A Supabase project
-- A Gemini API key for AI features
+- An optional Gemini API key for AI features
 
-### Install and configure
+### Install
 
 ```bash
 npm install
 ```
 
-Copy `.env.example` to `.env` and set the project values:
+Copy `.env.example` to `.env`:
 
 ```dotenv
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 VITE_GEMINI_API_KEY=your-gemini-api-key
 VITE_GEMINI_MODEL=gemini-3.5-flash-lite
+VITE_OPENROUTER_API_KEY=your-openrouter-api-key
+VITE_OPENROUTER_MODELS=baidu/ernie-5.5-flash-preview,particle-ai/particle-1,recursive/flint-v1.0
 ```
 
-`VITE_GEMINI_MODEL` is optional; the application has a default model. Variables prefixed with `VITE_` are included in the client bundle. Treat the Gemini key as browser-exposed: restrict it appropriately and do not put a privileged server-side key in this file.
+`VITE_GEMINI_MODEL`, `VITE_OPENROUTER_API_KEY`, and `VITE_OPENROUTER_MODELS` are optional. Variables prefixed with `VITE_` are included in the browser bundle. Use restricted demo keys and never place privileged server-side keys in `.env`.
 
-### Set up Supabase
+### Configure Supabase
 
-1. Create a Supabase project and configure its Auth settings for the app’s sign-up and sign-in flow.
-2. For a new database, run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL editor. It is the consolidated setup and creates the tables, row-level security policies, and private `review-materials` and `profile-avatars` Storage buckets used by the app.
-3. For an existing database, apply any migrations that have not yet been run, in filename order, from [`supabase/migrations/`](./supabase/migrations/).
-4. Add the project URL and anon/public key to `.env`. Never use the Supabase service-role key in the browser app.
+1. Create a Supabase project and configure Auth for sign-up and sign-in.
+2. For a new database, run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL editor.
+3. For an existing database, apply files from [`supabase/migrations/`](./supabase/migrations/) in filename order.
+4. Add the project URL and anon/public key to `.env`.
+5. Do not use the Supabase service-role key in the browser application.
 
-The schema limits reviewer uploads to 10 MB and profile-avatar uploads to 5 MB.
+The consolidated schema creates account, reviewer, flashcard, practice, exam, social, achievement, and progress data plus the private `review-materials` and `profile-avatars` Storage buckets.
 
-### Run the app
+### Run
 
 ```bash
 npm run dev
 ```
 
-Vite prints the local development URL. To verify a production build:
+Vite prints the local development URL.
 
 ```bash
 npm run build
+npm run lint
+npm test
+npm run preview
 ```
 
-Other project commands:
-
-```bash
-npm run lint     # TypeScript check
-npm test         # Run Vitest tests
-npm run preview  # Preview the production build
-```
-
-AI features report a configuration error when `VITE_GEMINI_API_KEY` is missing. The rest of the app can be built, but authentication and saved user data require valid Supabase configuration. Scanned or image-only PDFs may yield limited extracted text.
+AI features display a configuration error when `VITE_GEMINI_API_KEY` is missing. Authentication and saved data require valid Supabase configuration.
 
 ## Project structure
 
 ```text
 src/
-  components/  Shared layouts, navigation, AI helpers, and UI components
-  context/     Authentication and profile context
+  components/  Layout, navigation, reader, mascot, game, and shared UI
+  context/     Authentication and profile state
   hooks/       Reusable React hooks
-  lib/         AI, Supabase, study progress, analytics, and application helpers
-  pages/       Route-level screens
+  lib/         Supabase, AI, analytics, SRS, storage, and study helpers
+  pages/       Route-level application screens
+  workers/     Browser TTS worker
   types/       Shared TypeScript types
+public/
+  manifest.webmanifest
+  sw.js
 supabase/
-  schema.sql   Consolidated database, policy, and storage setup
-  migrations/  Incremental database changes
-tests/         Vitest test suites
+  schema.sql
+  migrations/
+  functions/gemini/
+tests/
+  Vitest test suites
 ```

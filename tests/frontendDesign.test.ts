@@ -304,7 +304,7 @@ describe('accessible route and study controls', () => {
     expect(handlers).not.toContain('addToast')
   })
 
-  it('guides learners to a reviewer and only shows Lilo during an active session', () => {
+  it('guides learners to a reviewer and only shows Dr. Hoot during an active session', () => {
     const practice = projectFile('src/pages/PracticePage.tsx')
     const styles = projectFile('src/design.css')
 
@@ -318,7 +318,7 @@ describe('accessible route and study controls', () => {
     expect(styles).toContain('.practice-start-card')
   })
 
-  it('uses a mute toggle for Lilo speech and suppresses speech while muted', () => {
+  it('uses a mute toggle for Dr. Hoot speech and suppresses speech while muted', () => {
     const practice = projectFile('src/pages/PracticePage.tsx')
     const speechPanel = projectFile('src/components/LiloSpeechPanel.tsx')
     const icons = projectFile('src/components/ui/Icon.tsx')
@@ -327,23 +327,25 @@ describe('accessible route and study controls', () => {
     expect(practice).toContain('muted={liloMuted}')
     expect(speechPanel).toContain("if (!cleanMessage || mutedRef.current) return")
     expect(speechPanel).toContain("variant={muted ? 'danger' : 'outline'}")
-    expect(speechPanel).toContain("aria-label={muted ? 'Unmute Lilo' : 'Mute Lilo'}")
+    expect(speechPanel).toContain("aria-label={muted ? 'Unmute Dr. Hoot' : 'Mute Dr. Hoot'}")
     expect(speechPanel).toContain("{muted ? 'Unmute' : 'Mute'}")
-    expect(speechPanel).not.toContain('Listen with Lilo')
-    expect(icons).toContain("'volume-x': VolumeX")
+    expect(speechPanel).not.toContain('Listen with Dr. Hoot')
+    expect(icons).toContain("'volume-x': 'sound-mute'")
   })
 
-  it('anchors Lilo in a responsive companion card', () => {
+  it('anchors Dr. Hoot in a responsive companion card', () => {
     const styles = projectFile('src/design.css')
     const speechPanel = projectFile('src/components/LiloSpeechPanel.tsx')
+    const mascot = projectFile('src/components/ui/TtsMascot.tsx')
+    const mascotStyles = projectFile('src/index.css')
 
     expect(styles).toMatch(/\.practice-companion\s*\{[^}]*box-sizing:\s*border-box;[^}]*padding:\s*12px;[^}]*border:\s*1px solid var\(--border\);[^}]*background:\s*var\(--panel\);/)
     expect(styles).toMatch(/@media \(min-width: 1360px\)\s*\{\s*\.practice-companion \{[^}]*width:\s*216px;/)
     expect(speechPanel).toContain("isSpeaking ? ' is-speaking' : ''")
     expect(speechPanel).toContain("motionEnabled ? ' is-motion-enabled' : ''")
-    expect(styles).toMatch(/\.lilo-cage::before, \.lilo-cage::after[^}]*repeating-linear-gradient\(90deg/)
-    expect(styles).toContain('.lilo-cage.is-speaking::before')
-    expect(styles).toContain('.lilo-cage.is-speaking::after')
+    expect(mascot).toMatch(/class="owl-svg\$\{isSpeaking \? ' is-speaking'/)
+    expect(mascot).toMatch(/data-outfit="\$\{selectedOutfit\}" data-prop="\$\{selectedProp\}" data-stethoscope="\$\{selectedStethoscope\}"/)
+    expect(mascotStyles).toContain('.tts-mascot.is-speaking.is-motion-enabled::after')
   })
 
   it('positions the Flashcards prompt card lower beneath its subject badge', () => {
@@ -407,7 +409,7 @@ describe('accessible route and study controls', () => {
     expect(reviewers.slice(editButtonStart, editButtonEnd)).toContain('variant="outline"')
     expect(reviewers).toContain('aria-label={`Delete ${entry.material.title}`}')
     expect(reviewers).not.toContain('navigate(`/side-by-side/${entry.material.id}`)')
-    expect(icons).toContain("'folder-input': FolderInput")
+    expect(icons).toContain("'folder-input': 'folder-up'")
   })
 
   it('supports editing generated content with optional hints and resets its progress', () => {
@@ -547,7 +549,7 @@ describe('accessible route and study controls', () => {
     expect(styles).toMatch(/\.practice-controls-content\s*\{[^}]*align-items:\s*start;/)
     expect(practice).not.toContain('Need a nudge?')
     expect(practice).toContain('leftIcon="lightbulb"')
-    expect(icons).toContain('lightbulb: Lightbulb')
+    expect(icons).toContain("lightbulb: 'flash'")
   })
 
   it('keeps only the due-review action in the inline review queue', () => {

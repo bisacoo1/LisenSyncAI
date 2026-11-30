@@ -1,5 +1,7 @@
 import type {
   BoardProgramKey,
+  CalculationAnswer,
+  CalculationQuestion,
   DiagnosisAnswer,
   DiagnosisQuestion,
   EnumerationAnswer,
@@ -35,6 +37,14 @@ function isPermutation(items: string[], order: string[]) {
   return expected.every((value, index) => value.length > 0 && value === actual[index])
 }
 
+function isValidCalculationAnswer(answer: CalculationAnswer | undefined): answer is CalculationAnswer {
+  return typeof answer?.value === 'number'
+    && Number.isFinite(answer.value)
+    && Number.isInteger(answer.precision)
+    && answer.precision >= 0
+    && answer.precision <= 6
+}
+
 function invalidItem(index: number, type: PracticeType, reason: string): never {
   throw new Error(`AI returned an invalid ${type} item at position ${index + 1}: ${reason}`)
 }
@@ -58,6 +68,19 @@ export function getEnumerationPromptCount(prompt: string): number | null {
   const token = match[1].toLowerCase()
   const count = enumerationCountWords[token] || Number(token)
   return Number.isInteger(count) && count > 0 ? count : null
+}
+
+export function validateGeneratedPhLEModule(output: unknown, moduleNames: string[]): string {
+  const moduleName = typeof output === 'object' && output !== null && !Array.isArray(output)
+    ? (output as Record<string, unknown>).module
+    : undefined
+  const module = typeof moduleName === 'string'
+    ? moduleNames.find(name => name.toLowerCase() === moduleName.trim().toLowerCase())
+    : undefined
+  if (!module) {
+    throw new Error('AI did not return a valid PhLE module tag. The selected module will be used instead.')
+  }
+  return module
 }
 
 export function isValidMockPracticeItem(item: PracticeItem): boolean {
@@ -102,7 +125,7 @@ export function validateGeneratedPracticeItems(
   subject: string,
   boardProgram: BoardProgramKey,
 ): GeneratedPracticeItem[] {
-  if (!Array.isArray(output) || output.length === 0) {
+  if (!Array.isArray(output) || (output.length === 0 && type !== 'calculation')) {
     throw new Error('AI did not return any practice items. Please try generating the study set again.')
   }
 
@@ -158,6 +181,14 @@ export function validateGeneratedPracticeItems(
         && a !== undefined
         && isStringArray(a.items)
         && new Set(a.items.map(normalized)).size === a.items.length
+    } else if (type === 'calculation') {
+      const q = question as CalculationQuestion | undefined
+      const a = answer as CalculationAnswer | undefined
+      valid = isNonEmptyString(q?.stem)
+        && isNonEmptyString(q?.formula)
+        && isNonEmptyString(q?.resultUnit)
+        && isValidCalculationAnswer(a)
+        && isNonEmptyString(rationale)
     } else if (type === 'flashcard_drill') {
       const q = question as McqQuestion | undefined
       const a = answer as DiagnosisAnswer | undefined

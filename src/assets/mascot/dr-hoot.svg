@@ -1,0 +1,638 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420" class="owl-svg" data-outfit="lab-gown" data-prop="clipboard" data-stethoscope="true" data-regalia="false" data-medallion="false" data-cleanroom-hood="false" data-plumage="chestnut">
+<style>
+
+    /* Mascot SVG &amp; Layered CSS Animations */
+    .owl-svg:not([data-outfit="lab-gown"]) .gown-only { display: none; }
+    .owl-svg {
+      width: 100%;
+      max-width: 360px;
+      height: auto;
+      overflow: visible;
+      --owl-dark: #451a03;
+      --owl-mid: #78350f;
+      --owl-light: #b45309;
+      --owl-belly-top: #fef3c7;
+      --owl-belly-bot: #fde68a;
+      --owl-bar: #92400e;
+      --gown-main: #ffffff;
+      --gown-shade: #e2e8f0;
+      --scrub-main: #0f766e;
+      --scrub-shade: #115e59;
+    }
+    .owl-svg[data-plumage="dark-umber"] {
+      --owl-dark: #291509;
+      --owl-mid: #4a2511;
+      --owl-light: #7c3f1d;
+      --owl-belly-top: #fde68a;
+      --owl-belly-bot: #fcd34d;
+      --owl-bar: #5c2d12;
+    }
+    .owl-svg[data-plumage="tawny"] {
+      --owl-dark: #78350f;
+      --owl-mid: #b45309;
+      --owl-light: #d97706;
+      --owl-belly-top: #fffbeb;
+      --owl-belly-bot: #fef3c7;
+      --owl-bar: #b45309;
+    }
+    .owl-svg[data-plumage="snowy"] {
+      --owl-dark: #475569;
+      --owl-mid: #94a3b8;
+      --owl-light: #cbd5e1;
+      --owl-belly-top: #ffffff;
+      --owl-belly-bot: #f1f5f9;
+      --owl-bar: #64748b;
+    }
+
+    .owl-float {
+      transform-origin: 180px 300px;
+      animation: owl-bob 3.6s ease-in-out infinite;
+    }
+
+    /* Left Teaching / Pointing Wing */
+    .owl-wing-left {
+      transform-box: fill-box;
+      transform-origin: 85% 15%;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .owl-wing-left-resting {
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .owl-wing-left-pointing {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .is-speaking .owl-wing-left-resting {
+      opacity: 0;
+    }
+
+    .is-speaking .owl-wing-left-pointing {
+      opacity: 1;
+    }
+
+    .is-speaking .owl-wing-left {
+      animation: owl-wing-point-gesture 0.65s ease-in-out infinite alternate;
+    }
+
+    @keyframes owl-wing-point-gesture {
+      0% {
+        transform: rotate(-4deg) translateY(0px);
+      }
+      100% {
+        transform: rotate(7deg) translateY(-4px);
+      }
+    }
+
+    .owl-wing-prop {
+      transform-box: fill-box;
+      transform-origin: 18% 22%;
+      animation: owl-raise-prop 3s ease-in-out infinite;
+    }
+
+    .owl-eyes {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Realistic Sliding Feathered Eyelids inside Circular Eye ClipPaths */
+    .owl-eyelid-top {
+      transform: translateY(-36px);
+      animation: owl-blink-top 6.5s infinite ease-in-out;
+    }
+
+    .owl-eyelid-bottom {
+      transform: translateY(36px);
+      animation: owl-blink-bottom 6.5s infinite ease-in-out;
+    }
+
+    @keyframes owl-blink-top {
+      0%, 44%, 49%, 52%, 57%, 100% {
+        transform: translateY(-36px);
+      }
+      46.5%, 54.5% {
+        transform: translateY(0px);
+      }
+    }
+
+    @keyframes owl-blink-bottom {
+      0%, 44%, 49%, 52%, 57%, 100% {
+        transform: translateY(36px);
+      }
+      46.5%, 54.5% {
+        transform: translateY(0px);
+      }
+    }
+
+    /* Speaking Head &amp; Beak Animations */
+    .owl-head-group {
+      transform-box: fill-box;
+      transform-origin: 50% 85%;
+      transition: transform 0.25s ease;
+    }
+
+    .owl-beak-lower {
+      transform-box: fill-box;
+      transform-origin: 50% 10%;
+      transform: translateY(0px) scaleY(0.75);
+      transition: transform 0.12s ease;
+    }
+
+    .owl-mouth-interior {
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+
+    .owl-sound-waves {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .is-speaking .owl-head-group {
+      animation: owl-talk-nod 0.55s ease-in-out infinite alternate;
+    }
+
+    .is-speaking .owl-beak-lower {
+      animation: owl-jaw-speak 0.28s ease-in-out infinite alternate;
+    }
+
+    .is-speaking .owl-mouth-interior {
+      opacity: 1;
+    }
+
+    .is-speaking .owl-sound-waves {
+      opacity: 1;
+    }
+
+    .is-speaking .sound-wave-1 {
+      animation: sound-pulse 0.9s ease-out infinite;
+    }
+
+    .is-speaking .sound-wave-2 {
+      animation: sound-pulse 0.9s ease-out 0.3s infinite;
+    }
+
+    @keyframes owl-talk-nod {
+      0% {
+        transform: rotate(-1.5deg) translateY(0px);
+      }
+      100% {
+        transform: rotate(2deg) translateY(-2.5px);
+      }
+    }
+
+    @keyframes owl-jaw-speak {
+      0% {
+        transform: translateY(0px) scaleY(0.72);
+      }
+      50% {
+        transform: translateY(3.5px) scaleY(1.05);
+      }
+      100% {
+        transform: translateY(6px) scaleY(1.22);
+      }
+    }
+
+    @keyframes sound-pulse {
+      0% {
+        opacity: 0.9;
+        transform: scale(0.92);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.22);
+      }
+    }
+
+    @keyframes owl-bob {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-5px);
+      }
+    }
+
+    @keyframes owl-raise-prop {
+      0%, 100% {
+        transform: rotate(0deg);
+      }
+      50% {
+        transform: rotate(-6deg);
+      }
+    }
+
+    .owl-svg .layer-outfit-lab-gown,
+    .owl-svg .layer-outfit-scrubs,
+    .owl-svg .layer-outfit-community-polo,
+    .owl-svg .layer-outfit-navy-scrubs,
+    .owl-svg .layer-outfit-bunny-suit,
+    .owl-svg .layer-outfit-barong,
+    .owl-svg .layer-stethoscope,
+    .owl-svg .layer-regalia-stole,
+    .owl-svg .layer-regalia-cap,
+    .owl-svg .layer-rph-medallion,
+    .owl-svg .layer-cleanroom-hood,
+    .owl-svg .layer-prop-clipboard,
+    .owl-svg .layer-prop-mortar,
+    .owl-svg .layer-prop-pill-bottle,
+    .owl-svg .layer-prop-flask,
+    .owl-svg .layer-prop-transcript,
+    .owl-svg .layer-prop-spanish-latte,
+    .owl-svg .layer-prop-lucky-pencil { display: none; }
+    .owl-svg[data-outfit="lab-gown"] .layer-outfit-lab-gown,
+    .owl-svg[data-outfit="scrubs"] .layer-outfit-scrubs,
+    .owl-svg[data-outfit="community-polo"] .layer-outfit-community-polo,
+    .owl-svg[data-outfit="navy-scrubs"] .layer-outfit-navy-scrubs,
+    .owl-svg[data-outfit="bunny-suit"] .layer-outfit-bunny-suit,
+    .owl-svg[data-outfit="barong"] .layer-outfit-barong,
+    .owl-svg[data-stethoscope="true"] .layer-stethoscope,
+    .owl-svg[data-regalia="true"] .layer-regalia-stole,
+    .owl-svg[data-regalia="true"] .layer-regalia-cap,
+    .owl-svg[data-medallion="true"] .layer-rph-medallion,
+    .owl-svg[data-cleanroom-hood="true"] .layer-cleanroom-hood,
+    .owl-svg[data-prop="clipboard"] .layer-prop-clipboard,
+    .owl-svg[data-prop="mortar"] .layer-prop-mortar,
+    .owl-svg[data-prop="pill-bottle"] .layer-prop-pill-bottle,
+    .owl-svg[data-prop="flask"] .layer-prop-flask,
+    .owl-svg[data-prop="transcript"] .layer-prop-transcript,
+    .owl-svg[data-prop="spanish-latte"] .layer-prop-spanish-latte,
+    .owl-svg[data-prop="lucky-pencil"] .layer-prop-lucky-pencil { display: inline; }
+    .owl-svg:not([data-outfit="lab-gown"]) .gown-only,
+    .owl-svg:not([data-outfit="bunny-suit"]) .bunny-only { display: none; }
+    .owl-svg[data-outfit="bunny-suit"] .standard-feet { display: none; }
+    .owl-svg.no-motion, .owl-svg.no-motion * { animation: none !important; }
+</style>
+<defs>
+            <!-- Plumage & Facial Disc Gradients -->
+            <radialGradient id="plumageGrad" cx="45%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="var(--owl-light)" />
+              <stop offset="55%" stop-color="var(--owl-mid)" />
+              <stop offset="100%" stop-color="var(--owl-dark)" />
+            </radialGradient>
+
+            <linearGradient id="wingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="var(--owl-light)" />
+              <stop offset="50%" stop-color="var(--owl-mid)" />
+              <stop offset="100%" stop-color="var(--owl-dark)" />
+            </linearGradient>
+
+            <radialGradient id="facialDiscGrad" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="var(--owl-belly-top)" />
+              <stop offset="70%" stop-color="var(--owl-belly-bot)" />
+              <stop offset="100%" stop-color="var(--owl-mid)" />
+            </radialGradient>
+
+            <linearGradient id="bellyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="var(--owl-belly-top)" />
+              <stop offset="100%" stop-color="var(--owl-belly-bot)" />
+            </linearGradient>
+
+            <!-- Soft Sclera & Rich Golden-Amber Iris Gradients -->
+            <radialGradient id="scleraGrad" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#fefce8" />
+              <stop offset="78%" stop-color="#f1f5f9" />
+              <stop offset="100%" stop-color="#cbd5e1" />
+            </radialGradient>
+
+            <radialGradient id="irisGrad" cx="45%" cy="62%" r="62%"><stop offset="0%" stop-color="#fbbf24"/><stop offset="45%" stop-color="#d97706"/><stop offset="80%" stop-color="#7c3f12"/><stop offset="100%" stop-color="#3b1d08"/></radialGradient>
+
+            <!-- Circular Eye Socket ClipPaths for Clean Eyelid Sliding -->
+            <clipPath id="left-eye-clip"><circle cx="147" cy="115" r="32"/></clipPath>
+            <clipPath id="right-eye-clip"><circle cx="253" cy="115" r="32"/></clipPath>
+
+            <!-- Curved Raptor Beak Gradient -->
+            <linearGradient id="beakGrad" x1="30%" y1="0%" x2="70%" y2="100%"><stop offset="0%" stop-color="#fde68a"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+
+            <!-- Tailored Lab Coat & Scrubs Gradients -->
+            <linearGradient id="coatGrad" x1="0%" y1="0%" x2="100%" y2="15%">
+              <stop offset="0%" stop-color="#f8fafc" />
+              <stop offset="50%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#e2e8f0" />
+            </linearGradient>
+
+            <linearGradient id="coatShadowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#f1f5f9" />
+            </linearGradient>
+
+            <linearGradient id="scrubsGrad" x1="0%" y1="0%" x2="100%" y2="20%">
+              <stop offset="0%" stop-color="var(--scrub-main)" />
+              <stop offset="100%" stop-color="var(--scrub-shade)" />
+            </linearGradient>
+
+            <!-- Brushed Metal Stethoscope & Glass Props -->
+            <linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f8fafc" />
+              <stop offset="45%" stop-color="#94a3b8" />
+              <stop offset="75%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#475569" />
+            </linearGradient>
+
+            <linearGradient id="stoneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f1f5f9" />
+              <stop offset="60%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#64748b" />
+            </linearGradient>
+
+            <linearGradient id="amberBottleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#d97706" />
+              <stop offset="30%" stop-color="#f59e0b" />
+              <stop offset="75%" stop-color="#b45309" />
+              <stop offset="100%" stop-color="#78350f" />
+            </linearGradient>
+
+            <linearGradient id="reagentGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#34d399" />
+              <stop offset="100%" stop-color="#059669" />
+            </linearGradient>
+
+            <!-- Soft Drop Shadow Filter -->
+            <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.18" />
+            </filter>
+          <linearGradient id="boardGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#d9a066"/><stop offset="100%" stop-color="#b9783a"/></linearGradient>          <linearGradient id="toeGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#e59a12"/></linearGradient>
+          <linearGradient id="royalBlue" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1D4ED8"/><stop offset="60%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+          <linearGradient id="goldAccent" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FDE047"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#D97706"/></linearGradient>
+          <linearGradient id="poloWhite" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="80%" stop-color="#F1F5F9"/><stop offset="100%" stop-color="#CBD5E1"/></linearGradient>
+          <linearGradient id="navyScrubs" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E40AF"/><stop offset="55%" stop-color="#172554"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+          <linearGradient id="suitWhite" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F8FAFC"/><stop offset="65%" stop-color="#E2E8F0"/><stop offset="100%" stop-color="#CBD5E1"/></linearGradient>
+          <pattern id="ripstopGrid" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0L0 0 0 8" fill="none" stroke="#94A3B8" stroke-width="0.6" opacity="0.5"/></pattern>
+          <linearGradient id="pinaIvory" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFBEB"/><stop offset="55%" stop-color="#FDE68A" stop-opacity="0.82"/><stop offset="100%" stop-color="#E7D3B5"/></linearGradient>
+          <linearGradient id="caladoGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FEF08A"/><stop offset="50%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/></linearGradient>
+          <linearGradient id="regaliaGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FEF9C3"/><stop offset="35%" stop-color="#FACC15"/><stop offset="70%" stop-color="#D97706"/><stop offset="100%" stop-color="#92400E"/></linearGradient>
+          <linearGradient id="capBlack" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#334155"/><stop offset="50%" stop-color="#1E293B"/><stop offset="100%" stop-color="#090D16"/></linearGradient>
+          <radialGradient id="enamelBlue" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#2563EB"/><stop offset="45%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#090F26"/></radialGradient>
+          <linearGradient id="latteSwirl" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#5C2D16"/><stop offset="35%" stop-color="#9A5328"/><stop offset="60%" stop-color="#D8A474"/><stop offset="85%" stop-color="#F7EAD9"/><stop offset="100%" stop-color="#E7C9A9"/></linearGradient>
+          <clipPath id="latteCupClip"><polygon points="10,24 46,24 40,86 16,86"/></clipPath>
+          <linearGradient id="pencilYellow" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FDE047"/><stop offset="50%" stop-color="#FACC15"/><stop offset="100%" stop-color="#EA580C"/></linearGradient>
+          </defs>
+<ellipse cx="200" cy="408" rx="118" ry="10" fill="rgba(15,23,42,0.14)"/>
+<g filter="url(#softShadow)"><path d="M70 391Q200 397 330 389L334 402Q200 410 66 402Z" fill="#5c3a21" stroke="#3e2412" stroke-width="2"/><path d="M78 393Q200 399 322 391" fill="none" stroke="#855834" stroke-width="2.5" stroke-linecap="round"/></g>
+<g class="owl-float">
+<!-- body base + belly (visible when no coat) -->
+<path d="M120 190Q200 172 280 190L290 330Q200 372 110 330Z" fill="url(#plumageGrad)" stroke="var(--owl-dark)" stroke-width="2.2"/>
+<path d="M146 196Q200 184 254 196Q262 280 200 352Q138 280 146 196Z" fill="url(#bellyGrad)"/>
+<g fill="none" stroke="var(--owl-bar)" stroke-width="2.2" stroke-linecap="round" opacity="0.5"><path d="M166 226Q176 232 186 226M194 226Q204 232 214 226M222 226Q232 232 242 226M160 248Q172 255 184 248M196 248Q208 255 220 248M232 248Q242 255 250 248M170 272Q182 279 194 272M208 272Q220 279 232 272"/></g>
+<!-- legs and feet -->
+<g stroke="var(--owl-dark)" stroke-width="2" stroke-linejoin="round"><path d="M142 345Q140 366 148 372H178Q184 366 180 345Z" fill="url(#plumageGrad)"/><path d="M222 345Q218 366 226 372H256Q262 366 258 345Z" fill="url(#plumageGrad)"/></g>
+<g class="bunny-only" stroke="#0F172A" stroke-width="2" stroke-linejoin="round">
+<path d="M134 350H188L192 382Q162 390 130 382Z" fill="#F8FAFC"/><path d="M130 380Q161 388 192 380V388Q161 394 130 388Z" fill="#60A5FA"/>
+<path d="M212 350H266L270 382Q240 390 208 382Z" fill="#F8FAFC"/><path d="M208 380Q239 388 270 380V388Q239 394 208 388Z" fill="#60A5FA"/>
+</g>
+<g class="standard-feet">
+<path d="M136 366 Q134 380 137 386 Q143 390 149 386 Q152 380 150 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="143" cy="388" rx="4" ry="3" fill="#5a2d12"/><path d="M153 366 Q151 380 154 386 Q160 390 166 386 Q169 380 167 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="160" cy="388" rx="4" ry="3" fill="#5a2d12"/><path d="M170 366 Q168 380 171 386 Q177 390 183 386 Q186 380 184 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="177" cy="388" rx="4" ry="3" fill="#5a2d12"/><path d="M216 366 Q214 380 217 386 Q223 390 229 386 Q232 380 230 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="223" cy="388" rx="4" ry="3" fill="#5a2d12"/><path d="M233 366 Q231 380 234 386 Q240 390 246 386 Q249 380 247 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="240" cy="388" rx="4" ry="3" fill="#5a2d12"/><path d="M250 366 Q248 380 251 386 Q257 390 263 386 Q266 380 264 366 Z" fill="url(#toeGrad)" stroke="#a16207" stroke-width="1.4"/><ellipse cx="257" cy="388" rx="4" ry="3" fill="#5a2d12"/>
+</g>
+<!-- LAB GOWN over green scrubs -->
+<g id="layer-outfit-lab-gown" class="layer-outfit-lab-gown" filter="url(#softShadow)">
+<path d="M176 186H224L207 236L207 352H193L193 236Z" fill="url(#scrubsGrad)" stroke="#115e59" stroke-width="1.6"/>
+<path d="M184 188H216L200 226Z" fill="#e3b98a"/><path d="M190 190L200 214L210 190" fill="none" stroke="#c9985f" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M176 186L200 238L224 186" fill="none" stroke="#0b4f4a" stroke-width="4" stroke-linejoin="round"/>
+<path d="M124 200Q132 190 162 188L178 186L193 236L193 352Q158 358 130 346Q124 300 126 262Z" fill="url(#coatGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M276 200Q268 190 238 188L222 186L207 236L207 352Q242 358 270 346Q276 300 274 262Z" fill="url(#coatGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M158 187L180 185L193 234L178 240L150 206Z" fill="url(#coatShadowGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M242 187L220 185L207 234L222 240L250 206Z" fill="url(#coatShadowGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M120 292H164L162 336Q140 340 122 334Z M238 304H282L280 336Q258 340 240 334Z" fill="#f8fafc" stroke="#b6bccb" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M146 250Q150 290 144 330M254 250Q250 290 256 330" fill="none" stroke="#dde3ee" stroke-width="2" stroke-linecap="round"/>
+<g fill="#f8fafc" stroke="#a7aec0" stroke-width="1.6"><circle cx="187" cy="292" r="3.6"/><circle cx="187" cy="318" r="3.6"/></g>
+<g fill="#cbd5e1"><circle cx="186" cy="291" r="0.9"/><circle cx="188" cy="293" r="0.9"/><circle cx="186" cy="317" r="0.9"/><circle cx="188" cy="319" r="0.9"/></g>
+</g>
+<!-- SCRUBS -->
+<g id="layer-outfit-scrubs" class="layer-outfit-scrubs" filter="url(#softShadow)">
+<path d="M122 198Q130 188 165 186L200 238L235 186Q270 188 278 198L282 345Q200 362 118 345Z" fill="url(#scrubsGrad)" stroke="#0b4f4a" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M184 188H216L200 226Z" fill="#e3b98a"/><path d="M168 187L200 238L232 187" fill="none" stroke="#0b4f4a" stroke-width="5" stroke-linejoin="round"/>
+<path d="M232 300H266V326H232Z" fill="var(--scrub-shade)" stroke="#0b4f4a" stroke-width="1.8" stroke-linejoin="round"/>
+</g>
+<g id="layer-outfit-community-polo" class="layer-outfit-community-polo" filter="url(#softShadow)">
+<path d="M122 198Q132 188 166 186L200 212L234 186Q268 188 278 198L283 346Q200 366 117 346Z" fill="url(#poloWhite)" stroke="#0F172A" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M120 268Q158 312 282 338L283 346Q200 366 117 346Z" fill="url(#royalBlue)"/>
+<path d="M121 242Q162 288 282 316V325Q215 321 120 250Z" fill="url(#goldAccent)"/>
+<path d="M120 252Q160 298 282 326V334Q215 330 120 260Z" fill="#fff"/>
+<path d="M258 190L278 198L282 316Q268 315 262 250Z" fill="url(#royalBlue)"/>
+<rect x="191" y="196" width="18" height="44" rx="2" fill="url(#royalBlue)" stroke="#0F172A" stroke-width="1.8"/>
+<circle cx="200" cy="208" r="3" fill="#fff" stroke="#0F172A"/><circle cx="200" cy="224" r="3" fill="#fff" stroke="#0F172A"/>
+<path d="M168 185L154 206L172 212L192 198ZM232 185L246 206L228 212L208 198Z" fill="url(#royalBlue)" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"/>
+<path d="M162 189L154 206L159 208L167 191ZM238 189L246 206L241 208L233 191Z" fill="url(#goldAccent)"/>
+<g transform="translate(158 232)"><rect x="-24" y="-10" width="48" height="20" rx="4" fill="#0F172A" stroke="#FDE047" stroke-width="1.5"/><text x="0" y="1" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="7" fill="#fff">DR. HOOT</text><text x="0" y="8" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="5.5" fill="#E2E8F0">RPh</text></g>
+<g transform="translate(238 232)" text-anchor="middle" font-family="sans-serif" font-weight="800" fill="#1E3A8A"><text x="0" y="7" font-size="7">Community Rx</text><text x="0" y="13" font-size="3.5" fill="#0F172A">Healthy Community</text></g>
+</g>
+<g id="layer-outfit-navy-scrubs" class="layer-outfit-navy-scrubs" filter="url(#softShadow)">
+<path d="M120 198Q130 188 166 186L200 232L234 186Q270 188 280 198L285 348Q200 366 115 348Z" fill="url(#navyScrubs)" stroke="#0F172A" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M170 186L200 232L192 238L162 192ZM230 186L200 232L208 238L238 192Z" fill="#3B82F6" stroke="#0F172A" stroke-width="1.5"/>
+<g transform="translate(226 208) scale(.5)" fill="url(#caladoGold)" stroke="#0F172A" stroke-width="2"><path d="M-16-4H16C16 10 8 16 0 16S-16 10-16-4Z"/><path d="M-9 16H9L12 24H-12Z"/><path d="M0 15C-11 8 11 1 0-9C-5-14 6-19 0-24C4-20-5-14 2-8C11 1-11 8 0 15Z"/></g>
+<g transform="translate(158 305)" stroke="#0F172A" stroke-width="1.5"><rect x="-14" y="-22" width="5" height="24" rx="2" fill="#2563EB"/><rect x="-7" y="-25" width="5.5" height="27" rx="2" fill="#F8FAFC"/><rect y="-26" width="5.5" height="28" rx="2" fill="#1E293B"/><rect x="-22" y="-4" width="44" height="34" rx="4" fill="#1E3A8A" stroke-width="2"/></g>
+<g transform="translate(242 305)"><rect x="-22" y="-4" width="44" height="34" rx="4" fill="#1E3A8A" stroke="#0F172A" stroke-width="2"/><circle cy="-14" r="9" fill="#1E3A8A" stroke="#0F172A" stroke-width="2"/><circle cy="-14" r="4" fill="url(#caladoGold)"/><rect x="-15" y="2" width="30" height="38" rx="3" fill="#fff" stroke="#0F172A" stroke-width="1.8"/><path d="M-15 2H15V10H-15Z" fill="#1E3A8A"/><text x="0" y="20" text-anchor="middle" font-family="sans-serif" font-size="6" font-weight="800" fill="#0F172A">DR. HOOT</text><text x="0" y="28" text-anchor="middle" font-family="sans-serif" font-size="5" fill="#1E3A8A">RPh</text></g>
+</g>
+<g id="layer-outfit-bunny-suit" class="layer-outfit-bunny-suit" filter="url(#softShadow)">
+<path d="M118 196Q130 186 200 186Q270 186 282 196L288 346Q200 364 112 346Z" fill="url(#suitWhite)" stroke="#0F172A" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M118 196Q130 186 200 186Q270 186 282 196L288 346Q200 364 112 346Z" fill="url(#ripstopGrid)"/>
+<rect x="190" y="186" width="20" height="162" rx="3" fill="#F1F5F9" stroke="#0F172A" stroke-width="1.8"/><circle cx="200" cy="196" r="4.5" fill="#fff" stroke="#0F172A" stroke-width="1.6"/>
+<rect x="115" y="274" width="170" height="12" rx="5" fill="#E2E8F0" stroke="#0F172A" stroke-width="1.8"/>
+<path d="M135 274V286M158 274V286M180 274V286M220 274V286M242 274V286M265 274V286" stroke="#0F172A" stroke-width="1.5"/>
+<g transform="translate(156 224)"><rect x="-24" y="-11" width="48" height="22" rx="4" fill="#fff" stroke="#1E3A8A" stroke-width="2.2"/><text x="0" y="1" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="8" fill="#0F172A">DR. HOOT</text><text x="0" y="8" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="5" fill="#1E3A8A">RPh</text></g>
+<g transform="translate(244 224)"><rect x="-26" y="-11" width="52" height="22" rx="4" fill="#fff" stroke="#1E3A8A" stroke-width="2.2"/><circle cx="-15" r="6" fill="none" stroke="#0F172A" stroke-width="1.6"/><path d="M-18 0L-16 2.5L-12-2.5" fill="none" stroke="#0F172A" stroke-width="1.6"/><text x="6" y="-1" text-anchor="middle" font-family="sans-serif" font-size="7" font-weight="800" fill="#0F172A">cGMP</text><text x="6" y="7" text-anchor="middle" font-family="sans-serif" font-size="4" font-weight="700" fill="#1E3A8A">COMPLIANT</text></g>
+</g>
+<g id="layer-outfit-barong" class="layer-outfit-barong" filter="url(#softShadow)">
+<path d="M120 198Q132 188 200 186Q268 188 280 198L285 346Q200 364 115 346Z" fill="url(#pinaIvory)" stroke="#78350F" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="190" y="192" width="20" height="162" rx="3" fill="#FFFBEB" stroke="#78350F" stroke-width="1.8"/>
+<g fill="#FFFBEB" stroke="#78350F" stroke-width="1.6"><circle cx="200" cy="214" r="4.5"/><circle cx="200" cy="246" r="4.5"/><circle cx="200" cy="278" r="4.5"/><circle cx="200" cy="310" r="4.5"/><circle cx="200" cy="340" r="4.5"/></g>
+<path d="M168 184L154 206L174 216L194 198ZM232 184L246 206L226 216L206 198Z" fill="#FFFBEB" stroke="#78350F" stroke-width="1.8" stroke-linejoin="round"/>
+<g fill="url(#caladoGold)" stroke="#92400E" stroke-width="1"><circle cx="156" cy="236" r="7"/><circle cx="244" cy="236" r="7"/><path d="M182 204Q184 252 140 342M218 204Q216 252 260 342" fill="none" stroke="url(#caladoGold)" stroke-width="2.8" stroke-linecap="round"/><ellipse cx="172" cy="266" rx="9" ry="3" transform="rotate(-35 172 266)"/><ellipse cx="164" cy="292" rx="10" ry="3" transform="rotate(-35 164 292)"/><ellipse cx="152" cy="318" rx="11" ry="3" transform="rotate(-35 152 318)"/><ellipse cx="228" cy="266" rx="9" ry="3" transform="rotate(35 228 266)"/><ellipse cx="236" cy="292" rx="10" ry="3" transform="rotate(35 236 292)"/><ellipse cx="248" cy="318" rx="11" ry="3" transform="rotate(35 248 318)"/></g>
+</g>
+<!-- STETHOSCOPE -->
+<g id="layer-stethoscope" class="layer-stethoscope" filter="url(#softShadow)" fill="none" stroke-linecap="round">
+<path d="M176 190C164 214 163 250 170 274" stroke="#14110f" stroke-width="5.5"/>
+<path d="M170 274Q182 294 197 279" stroke="#14110f" stroke-width="6"/><path d="M170 274Q182 294 197 279" stroke="#cbd5e1" stroke-width="2.6"/>
+<path d="M197 279C199 258 192 236 184 214" stroke="#14110f" stroke-width="5"/>
+<path d="M226 190C240 206 238 230 224 242" stroke="#14110f" stroke-width="5.5"/>
+<circle cx="170" cy="276" r="4" fill="#14110f" stroke="none"/><circle cx="197" cy="281" r="4" fill="#14110f" stroke="none"/>
+<circle cx="222" cy="254" r="13" fill="url(#metalGrad)" stroke="#1e293b" stroke-width="2.2"/><circle cx="222" cy="254" r="8" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/><circle cx="222" cy="254" r="2.8" fill="#475569" stroke="none"/>
+</g>
+<g id="layer-regalia-stole" class="layer-regalia-stole" filter="url(#softShadow)" stroke="#0F172A" stroke-width="2" stroke-linejoin="round">
+<path d="M164 185L140 202L138 312L162 332L184 312L176 205Z" fill="url(#regaliaGold)"/><path d="M163 191L145 205L143 308L162 325L179 308L172 206Z" fill="url(#navyScrubs)"/>
+<path d="M144 284L180 298L179 303L144 289ZM144 293L179 306L178 311L144 298Z" fill="url(#regaliaGold)" stroke="none"/>
+<g transform="translate(161 250) scale(.42)" fill="url(#regaliaGold)"><path d="M-20-12H20C20 4 8 12 0 12S-20 4-20-12Z"/><path d="M-10 12H10L14 22H-14Z"/><path d="M0 12C-12 2 12-6 0-18C-6-24 10-30 0-36C6-30-6-24 3-16C14-6-12 2 0 12Z"/></g>
+<path d="M236 185L260 202L262 312L238 332L216 312L224 205Z" fill="url(#regaliaGold)"/><path d="M237 191L255 205L257 308L238 325L221 308L228 206Z" fill="url(#navyScrubs)"/>
+<path d="M256 284L220 298L221 303L256 289ZM256 293L221 306L222 311L256 298Z" fill="url(#regaliaGold)" stroke="none"/>
+<text x="239" y="256" text-anchor="middle" font-family="serif" font-weight="900" font-size="14" fill="url(#regaliaGold)" stroke="none">RPh</text>
+</g>
+<g id="layer-rph-medallion" class="layer-rph-medallion" filter="url(#softShadow)">
+<path d="M172 186L200 245L228 186" fill="none" stroke="#1E3A8A" stroke-width="7" stroke-linejoin="round"/><path d="M172 186L200 245L228 186" fill="none" stroke="#FACC15" stroke-width="1.8"/>
+<g transform="translate(200 266)"><circle r="28" fill="url(#regaliaGold)" stroke="#451A03" stroke-width="2"/><circle r="24" fill="url(#enamelBlue)" stroke="#78350F" stroke-width="1.5"/><ellipse cy="-7" rx="16" ry="6" transform="rotate(-24 0 -7)" fill="none" stroke="url(#regaliaGold)" stroke-width="1.5"/><ellipse cy="-7" rx="16" ry="6" transform="rotate(24 0 -7)" fill="none" stroke="url(#regaliaGold)" stroke-width="1.5"/><path d="M-7-9H7C7-3 3 0 0 0S-7-3-7-9ZM0 0C-5-3 5-6 0-10C-2-12 3-14 0-16" fill="url(#regaliaGold)"/><text y="13" text-anchor="middle" font-family="serif" font-size="14" font-weight="900" fill="url(#regaliaGold)">RPh</text><path d="M-16 6C-16 16-8 21 0 21S16 16 16 6" fill="none" stroke="url(#regaliaGold)" stroke-width="2.2"/></g>
+</g>
+<!-- HEAD -->
+<g class="owl-head-group">
+<g fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="1.8" stroke-linejoin="round"><path d="M134.6 49.6 Q130.9 41.4 135.8 37.4 Q148.9 37.6 151.0 42.2 Z"/><path d="M113.9 64.3 Q108.4 57.2 110.6 52.4 Q125.1 49.3 128.1 53.3 Z"/><path d="M99.3 82.6 Q92.1 77.3 91.0 72.3 Q106.0 65.2 110.0 68.1 Z"/><path d="M92.0 103.0 Q83.5 100.3 78.6 96.3 Q92.7 84.4 97.5 85.9 Z"/><path d="M92.5 123.7 Q83.5 124.1 75.1 122.5 Q86.6 106.0 91.6 105.7 Z"/><path d="M100.2 143.1 Q91.9 146.6 81.1 148.4 Q88.6 128.5 93.2 126.5 Z"/><path d="M114.3 160.1 Q107.5 166.0 95.6 171.5 Q98.7 149.8 102.5 146.5 Z"/><path d="M133.8 174.1 Q128.8 181.5 116.8 190.1 Q116.1 168.2 118.9 164.0 Z"/><path d="M157.7 184.1 Q154.5 192.5 143.2 203.7 Q139.1 182.3 140.9 177.6 Z"/><path d="M184.6 189.5 Q183.1 198.4 172.9 211.8 Q166.0 191.5 166.8 186.5 Z"/><path d="M249.0 42.2 Q252.7 33.9 264.2 37.4 Q267.5 45.0 265.4 49.6 Z"/><path d="M271.9 53.3 Q277.4 46.2 289.4 52.4 Q289.2 60.4 286.1 64.3 Z"/><path d="M290.0 68.1 Q297.3 62.8 309.0 72.3 Q304.7 79.7 300.7 82.6 Z"/><path d="M302.5 85.9 Q311.1 83.1 321.4 96.3 Q312.7 101.5 308.0 103.0 Z"/><path d="M308.4 105.7 Q317.4 106.2 324.9 122.5 Q312.5 124.0 307.5 123.7 Z"/><path d="M306.8 126.5 Q315.1 130.0 318.9 148.4 Q304.4 145.0 299.8 143.1 Z"/><path d="M297.5 146.5 Q304.3 152.4 304.4 171.5 Q289.5 163.4 285.7 160.1 Z"/><path d="M281.1 164.0 Q286.1 171.5 283.2 190.1 Q269.0 178.2 266.2 174.1 Z"/><path d="M259.1 177.6 Q262.3 186.0 256.8 203.7 Q244.1 188.8 242.3 184.1 Z"/><path d="M233.2 186.5 Q234.7 195.4 227.1 211.8 Q216.2 194.4 215.4 189.5 Z"/></g>
+<g stroke="var(--owl-dark)" stroke-width="2" stroke-linejoin="round"><path d="M112.0 84 C98.0 64 90.0 40 86.0 18 C104.0 26 126.0 44 138.0 66 Z" fill="url(#wingGrad)"/><path d="M90.0 30 C88.0 24 87.0 20 86.0 18 C96.0 22 106.0 30 112.0 38 C104.0 36 96.0 34 90.0 30 Z" fill="var(--owl-dark)" stroke="none"/><path d="M100.0 98 C92.0 80 90.0 66 92.0 52 C106.0 62 116.0 74 122.0 86 Z" fill="var(--owl-mid)"/><path d="M288.0 84 C302.0 64 310.0 40 314.0 18 C296.0 26 274.0 44 262.0 66 Z" fill="url(#wingGrad)"/><path d="M310.0 30 C312.0 24 313.0 20 314.0 18 C304.0 22 294.0 30 288.0 38 C296.0 36 304.0 34 310.0 30 Z" fill="var(--owl-dark)" stroke="none"/><path d="M300.0 98 C308.0 80 310.0 66 308.0 52 C294.0 62 284.0 74 278.0 86 Z" fill="var(--owl-mid)"/></g>
+<g fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="1.8" stroke-linejoin="round"><path d="M152 46 Q156 26 158 18 Q171 28 176 46 Z"/><path d="M170 46 Q174 26 178 9 Q189 28 194 46 Z"/><path d="M188 46 Q192 26 201 5 Q207 28 212 46 Z"/><path d="M206 46 Q210 26 222 10 Q225 28 230 46 Z"/><path d="M224 46 Q228 26 243 19 Q243 28 248 46 Z"/></g>
+<g filter="url(#softShadow)"><path d="M92 112C90 52 140 28 200 28C260 28 310 52 308 112C312 150 290 188 200 190C110 188 88 150 92 112Z" fill="url(#plumageGrad)" stroke="var(--owl-dark)" stroke-width="2.4"/></g>
+<g stroke="var(--owl-belly-bot)" stroke-width="1.5" stroke-linecap="round" opacity="0.4"><path d="M170 50L168 62M184 46L183 60M200 45V60M216 46L217 60M230 50L232 62M196 70L198 84M204 70L202 84"/></g>
+<ellipse cx="150" cy="125" rx="56" ry="62" fill="url(#facialDiscGrad)" stroke="var(--owl-mid)" stroke-width="1.6"/>
+<ellipse cx="250" cy="125" rx="56" ry="62" fill="url(#facialDiscGrad)" stroke="var(--owl-mid)" stroke-width="1.6"/>
+<g stroke="var(--owl-light)" stroke-width="1.4" stroke-linecap="round" opacity="0.5"><path d="M98 120L106 122M99 136L107 134M104 152L111 147M302 120L294 122M301 136L293 134M296 152L289 147M150 178L152 170M250 178L248 170M170 180L172 172M230 180L228 172"/></g>
+<g class="owl-eyes"><g><circle cx="147" cy="115" r="33.5" fill="#2b1608"/>
+<g clip-path="url(#left-eye-clip)"><circle cx="147" cy="115" r="33" fill="url(#scleraGrad)"/>
+<circle cx="147" cy="115" r="29" fill="url(#irisGrad)" stroke="#3b1d08" stroke-width="1.5"/>
+<g stroke="#fde68a" stroke-width="1" opacity="0.4" stroke-linecap="round"><path d="M125 125L131 122M133 136L137 130M169 125L163 122M161 136L157 130M147 142L147 136"/></g>
+<circle cx="147" cy="115" r="18.5" fill="#0b0705"/>
+<circle cx="155" cy="106" r="6" fill="#fff"/><circle cx="139" cy="124" r="2.4" fill="#fff" opacity="0.8"/>
+<g class="owl-eyelid-top"><rect x="112" y="82" width="70" height="34.5" fill="var(--owl-mid)"/><path d="M113 116.5Q147 120 181 116.5" fill="none" stroke="#2b1608" stroke-width="2.5" stroke-linecap="round"/></g>
+<g class="owl-eyelid-bottom"><rect x="112" y="113.5" width="70" height="34.5" fill="var(--owl-belly-bot)"/></g></g></g><g><circle cx="253" cy="115" r="33.5" fill="#2b1608"/>
+<g clip-path="url(#right-eye-clip)"><circle cx="253" cy="115" r="33" fill="url(#scleraGrad)"/>
+<circle cx="253" cy="115" r="29" fill="url(#irisGrad)" stroke="#3b1d08" stroke-width="1.5"/>
+<g stroke="#fde68a" stroke-width="1" opacity="0.4" stroke-linecap="round"><path d="M231 125L237 122M239 136L243 130M275 125L269 122M267 136L263 130M253 142L253 136"/></g>
+<circle cx="253" cy="115" r="18.5" fill="#0b0705"/>
+<circle cx="261" cy="106" r="6" fill="#fff"/><circle cx="245" cy="124" r="2.4" fill="#fff" opacity="0.8"/>
+<g class="owl-eyelid-top"><rect x="218" y="82" width="70" height="34.5" fill="var(--owl-mid)"/><path d="M219 116.5Q253 120 287 116.5" fill="none" stroke="#2b1608" stroke-width="2.5" stroke-linecap="round"/></g>
+<g class="owl-eyelid-bottom"><rect x="218" y="113.5" width="70" height="34.5" fill="var(--owl-belly-bot)"/></g></g></g></g>
+<g fill="none" stroke="#14110f" stroke-linecap="round"><circle cx="147" cy="115" r="41" fill="#fff" fill-opacity="0.07" stroke="#14110f" stroke-width="5.5"/><path d="M115 103.4A34 34 0 0 1 132.6 84.2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.55"/><circle cx="253" cy="115" r="41" fill="#fff" fill-opacity="0.07" stroke="#14110f" stroke-width="5.5"/><path d="M221 103.4A34 34 0 0 1 238.6 84.2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.55"/><path d="M186 108Q200 99 214 108" stroke-width="5"/><path d="M107 100L93 96M293 100L307 96" stroke-width="5"/></g>
+<g fill="#2a2522"><circle cx="107" cy="100" r="3.6"/><circle cx="293" cy="100" r="3.6"/></g>
+<g filter="url(#softShadow)">
+<g class="owl-mouth-interior"><path d="M190 142Q200 166 210 142Z" fill="#3f121d"/><ellipse cx="200" cy="153" rx="4" ry="5" fill="#e11d48"/></g>
+<path class="owl-beak-lower" d="M189 141Q200 146 211 141L206 155Q200 162 194 155Z" fill="#d98a0f" stroke="#a16207" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M183 121Q200 112 217 121Q215 142 200 160Q185 142 183 121Z" fill="url(#beakGrad)" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/>
+<path d="M192 124Q200 120 206 123" fill="none" stroke="#fff7d6" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+<circle cx="194" cy="128" r="1.3" fill="#7c3f12"/><circle cx="206" cy="128" r="1.3" fill="#7c3f12"/>
+</g>
+<g id="layer-cleanroom-hood" class="layer-cleanroom-hood" filter="url(#softShadow)">
+<path d="M84 115C78 14 322 14 316 115C324 156 296 196 200 198C104 196 76 156 84 115ZM102 115C102 162 145 182 200 182S298 162 298 115C298 62 255 44 200 44S102 62 102 115Z" fill="url(#suitWhite)" stroke="#0F172A" stroke-width="2.4" fill-rule="evenodd"/>
+<path d="M84 115C78 14 322 14 316 115C324 156 296 196 200 198C104 196 76 156 84 115ZM102 115C102 162 145 182 200 182S298 162 298 115C298 62 255 44 200 44S102 62 102 115Z" fill="url(#ripstopGrid)" fill-rule="evenodd" pointer-events="none"/>
+<ellipse cx="200" cy="113" rx="98" ry="69" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+<path d="M125 56L130 66M160 46L162 56M200 44V54M240 46L238 56M275 56L270 66M115 152L123 144M285 152L277 144" stroke="#64748B" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+<g id="layer-regalia-cap" class="layer-regalia-cap" filter="url(#softShadow)" stroke="#0F172A" stroke-width="2.4" stroke-linejoin="round">
+<path d="M142 36H258L266 72Q200 52 134 72Z" fill="url(#capBlack)"/>
+<path d="M135 66Q200 42 265 66L266 73Q200 49 134 73Z" fill="url(#regaliaGold)"/>
+<polygon points="200,2 325,38 200,64 75,38" fill="url(#regaliaGold)"/><polygon points="200,6 316,38 200,60 84,38" fill="url(#capBlack)"/>
+<path d="M254 20Q274 24 276 52" fill="none" stroke="url(#regaliaGold)" stroke-width="4" stroke-linecap="round"/><circle cx="276" cy="54" r="5.5" fill="url(#regaliaGold)"/><path d="M272 60H280L296 98Q282 108 268 100Z" fill="url(#regaliaGold)"/>
+</g>
+<g class="owl-sound-waves" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"><path class="sound-wave-1" d="M222 142Q230 150 222 158"/><path class="sound-wave-2" d="M230 137Q242 150 230 163"/></g>
+</g>
+<!-- LEFT ARM (resting / pointing) -->
+<g class="owl-wing-left" filter="url(#softShadow)">
+<g class="owl-wing-left-resting"><path d="M124 194Q96 214 98 270Q100 304 114 324Q132 308 139 262Q143 226 152 204Z" fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="2.2" stroke-linejoin="round"/>
+<g fill="none" stroke="var(--owl-belly-bot)" stroke-width="1.6" stroke-linecap="round" opacity="0.6"><path d="M104 300Q114 306 126 298M108 312Q116 316 124 310"/></g>
+<g class="gown-only"><path d="M124 192Q100 214 102 288Q122 297 141 290Q139 238 153 202Z" fill="url(#coatGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M102 288Q122 297 141 290" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M116 215Q112 250 114 280" fill="none" stroke="#e2e8f0" stroke-width="2"/></g>
+<g class="bunny-only" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"><path d="M124 192Q100 214 102 288Q122 297 141 290Q139 238 153 202Z" fill="url(#suitWhite)"/><path d="M102 286H141V295H102Z" fill="#E2E8F0"/><path d="M100 295Q96 315 114 324Q132 325 137 295Z" fill="#F8FAFC"/></g>
+</g>
+<g class="owl-wing-left-pointing"><g transform="rotate(118 126 198)"><path d="M124 194Q96 214 98 270Q100 304 114 324Q132 308 139 262Q143 226 152 204Z" fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="2.2" stroke-linejoin="round"/>
+<g fill="none" stroke="var(--owl-belly-bot)" stroke-width="1.6" stroke-linecap="round" opacity="0.6"><path d="M104 300Q114 306 126 298M108 312Q116 316 124 310"/></g>
+<g class="gown-only"><path d="M124 192Q100 214 102 288Q122 297 141 290Q139 238 153 202Z" fill="url(#coatGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M102 288Q122 297 141 290" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/><path d="M116 215Q112 250 114 280" fill="none" stroke="#e2e8f0" stroke-width="2"/></g></g>
+<g class="bunny-only" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"><path d="M124 192Q100 214 102 288Q122 297 141 290Q139 238 153 202Z" fill="url(#suitWhite)"/><path d="M100 295Q96 315 114 324Q132 325 137 295Z" fill="#F8FAFC"/></g>
+<g stroke="#10b981" stroke-width="2.5" stroke-linecap="round" opacity="0.9"><line x1="30" y1="132" x2="22" y2="126"/><line x1="40" y1="122" x2="38" y2="113"/><line x1="25" y1="145" x2="16" y2="146"/></g></g>
+</g>
+<!-- RIGHT ARM + PROPS -->
+<g class="owl-wing-prop">
+<path d="M278 196Q318 212 316 262Q312 292 294 302L266 294Q280 250 266 208Z" fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="2.2" stroke-linejoin="round" filter="url(#softShadow)"/>
+<g class="gown-only"><path d="M278 194Q318 210 316 262L314 282Q298 288 280 280Q282 240 266 206Z" fill="url(#coatGrad)" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round" filter="url(#softShadow)"/><path d="M280 280Q298 288 314 282" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></g>
+<g class="bunny-only" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"><path d="M278 194Q318 210 316 262L314 280Q298 286 280 278Q282 240 266 206Z" fill="url(#suitWhite)"/></g>
+<g id="layer-prop-clipboard" class="layer-prop-clipboard" filter="url(#softShadow)"><g transform="rotate(-8 262 252)">
+<rect x="222" y="203" width="82" height="98" rx="5" fill="url(#boardGrad)" stroke="#8a5a2b" stroke-width="2.2"/>
+<rect x="228" y="210" width="70" height="84" rx="3" fill="#e9b983" opacity="0.6"/>
+<rect x="228" y="207" width="68" height="20" rx="2" fill="#fff" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M234 214H288M234 220H278" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+<rect x="247" y="197" width="34" height="14" rx="3" fill="url(#metalGrad)" stroke="#475569" stroke-width="1.8"/><circle cx="264" cy="204" r="2.6" fill="#475569"/>
+</g></g>
+<!-- Prop A: Textured Stone Mortar & Pestle -->
+              <g id="layer-prop-mortar" class="layer-prop-mortar" transform="translate(244, 238)" filter="url(#softShadow)">
+                <!-- Pestle -->
+                <path
+                  d="M28 24 L48 2 C51 -1 56 3 53 7 L34 28 Z"
+                  fill="url(#stoneGrad)"
+                  stroke="#334155"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                />
+                <!-- Mortar Bowl -->
+                <path
+                  d="M4 22 H50 L43 44 C39 52 15 52 11 44 Z"
+                  fill="url(#stoneGrad)"
+                  stroke="#334155"
+                  stroke-width="2.2"
+                  stroke-linejoin="round"
+                />
+                <!-- Bowl Rim & Base Foot -->
+                <ellipse cx="27" cy="22" rx="23" ry="4.5" fill="#94a3b8" stroke="#334155" stroke-width="2" />
+                <rect x="15" y="48" width="24" height="6" rx="2.5" fill="#64748b" stroke="#334155" stroke-width="2" />
+              </g>
+
+              <!-- Prop B: Amber Prescription Pill Bottle -->
+              <g id="layer-prop-pill-bottle" class="layer-prop-pill-bottle" transform="translate(248, 234)" filter="url(#softShadow)">
+                <!-- Translucent Amber Glass Body -->
+                <rect
+                  x="6"
+                  y="14"
+                  width="32"
+                  height="42"
+                  rx="6"
+                  fill="url(#amberBottleGrad)"
+                  stroke="#451a03"
+                  stroke-width="2.2"
+                />
+                <!-- Glass Vertical Highlight -->
+                <rect x="10" y="18" width="4" height="34" rx="2" fill="#fde68a" opacity="0.45" />
+                <!-- White Child-Resistant Safety Cap -->
+                <rect x="3" y="4" width="38" height="11" rx="3" fill="#ffffff" stroke="#334155" stroke-width="2" />
+                <path d="M9 5 V14 M15 5 V14 M21 5 V14 M27 5 V14 M33 5 V14" stroke="#cbd5e1" stroke-width="1.5" />
+                <!-- Pharmacy Prescription Label -->
+                <rect x="9" y="23" width="26" height="22" rx="2" fill="#ffffff" />
+                <rect x="9" y="23" width="26" height="5" fill="#0d9488" />
+                <line x1="12" y1="33" x2="31" y2="33" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" />
+                <line x1="12" y1="38" x2="25" y2="38" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+              </g>
+
+              <!-- Prop C: Erlenmeyer Flask with Glowing Emerald Reagent -->
+              <g id="layer-prop-flask" class="layer-prop-flask" transform="translate(246, 234)" filter="url(#softShadow)">
+                <!-- Glass Flask Outline -->
+                <path
+                  d="M20 4 H32 V18 L46 48 C48 53 44 56 38 56 H14 C8 56 4 53 6 48 L20 18 Z"
+                  fill="rgba(248, 250, 252, 0.88)"
+                  stroke="#334155"
+                  stroke-width="2.2"
+                  stroke-linejoin="round"
+                />
+                <!-- Emerald Reagent Liquid -->
+                <path
+                  d="M13 36 H39 L44.5 48 C46 51.5 43 54 38 54 H14 C9 54 6 51.5 7.5 48 Z"
+                  fill="url(#reagentGrad)"
+                />
+                <!-- Glass Highlight Streak -->
+                <line x1="23" y1="8" x2="23" y2="19" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+                <line x1="16" y1="24" x2="11" y2="45" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.7" />
+              </g>
+
+              <g id="layer-prop-transcript" class="layer-prop-transcript" transform="translate(212 210) scale(.185)" filter="url(#softShadow)">
+                <g stroke="#111827" stroke-width="8" stroke-linejoin="round"><polygon points="480,105 555,120 545,155 470,140" fill="#F472B6"/><polygon points="465,165 545,180 535,215 455,200" fill="#FACC15"/><polygon points="435,235 510,255 495,290 420,270" fill="#84CC16"/><polygon points="400,305 475,325 460,360 385,340" fill="#38BDF8"/></g>
+                <g stroke="#111827" stroke-width="8" stroke-linejoin="round"><polygon points="45,275 215,65 520,125 415,415" fill="#CBD5E1"/><polygon points="60,252 222,50 512,110 408,392" fill="#E2E8F0"/><polygon points="75,230 230,35 505,95 400,370" fill="#fff"/></g>
+                <g transform="translate(265 68) rotate(12)"><circle r="24" fill="#1E293B"/><polygon points="0,-13 15,-6 0,1 -15,-6" fill="#fff"/><text x="34" y="8" font-family="sans-serif" font-weight="900" font-size="25" fill="#1E293B">TRANSCRIPT</text><line x1="-25" y1="30" x2="195" y2="30" stroke="#1E293B" stroke-width="5"/></g>
+                <g transform="translate(222 112) rotate(12)" stroke-linecap="round"><line x1="0" y1="12" x2="115" y2="12" stroke="#FACC15" stroke-width="14"/><line x1="45" y1="64" x2="155" y2="64" stroke="#F472B6" stroke-width="14"/><line x1="-15" y1="120" x2="110" y2="120" stroke="#FACC15" stroke-width="14"/><line x1="-20" y1="140" x2="80" y2="140" stroke="#84CC16" stroke-width="14"/><g stroke="#94A3B8" stroke-width="6"><line x1="0" y1="12" x2="195" y2="12"/><line x1="-5" y1="38" x2="190" y2="38"/><line x1="-10" y1="64" x2="185" y2="64"/><line x1="-15" y1="92" x2="185" y2="92"/><line x1="-15" y1="120" x2="180" y2="120"/><line x1="-20" y1="140" x2="160" y2="140"/></g></g>
+                <g transform="translate(385 205) rotate(-26)" stroke="#111827" stroke-width="8" stroke-linejoin="round"><path d="M-122-8L-102-12V12L-122 8Z" fill="#FACC15"/><path d="M-102-13L-72-21V21L-102 13Z" fill="#1E293B"/><rect x="-72" y="-23" width="18" height="46" fill="#334155"/><path d="M-54-24H75C88-24 94-12 94 0S88 24 75 24H-54Z" fill="#FACC15"/><text x="8" y="6" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="15" fill="#1E293B" stroke="none">HIGHLIGHTER</text></g>
+              </g>
+              <g id="layer-prop-spanish-latte" class="layer-prop-spanish-latte" transform="translate(244 206)" filter="url(#softShadow)">
+                <path d="M34-8L41-6L33 22L26 20Z" fill="#0B1938" stroke="#0F172A" stroke-width="1.6"/>
+                <g clip-path="url(#latteCupClip)"><rect x="8" y="22" width="40" height="66" fill="url(#latteSwirl)"/><path d="M10 52Q22 62 16 76T24 86H10ZM46 56Q34 66 40 78T32 86H46Z" fill="#FFF7ED" opacity=".8"/></g>
+                <path d="M10 24H46L40 86H16Z" fill="none" stroke="#0F172A" stroke-width="2"/><rect x="17" y="10" width="10" height="9" rx="2" fill="#D97706" stroke="#451A03" transform="rotate(-12 17 10)"/><rect x="29" y="9" width="10" height="9" rx="2" fill="#92400E" stroke="#451A03" transform="rotate(15 29 9)"/><path d="M10 20C10 6 46 6 46 20Z" fill="#fff" fill-opacity=".38" stroke="#0F172A" stroke-width="1.8"/><ellipse cx="28" cy="22" rx="21" ry="4" fill="#fff" fill-opacity=".8" stroke="#0F172A" stroke-width="1.8"/>
+                <g transform="translate(28 43)"><rect x="-12" y="-7" width="24" height="14" rx="4" fill="#0B1938" stroke="#fff"/><circle cx="8" cy="-4" r="2" fill="#FACC15"/><text x="-1" y="3" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="8.5" fill="#fff">3AM</text></g>
+                <g transform="translate(28 58) rotate(-6)" text-anchor="middle" fill="#0B1938" font-family="serif" font-style="italic" font-weight="bold"><text y="0" font-size="6">Iced</text><text y="8" font-size="9.5">Spanish</text><text y="16" font-size="9">Latte</text></g>
+              </g>
+              <g id="layer-prop-lucky-pencil" class="layer-prop-lucky-pencil" transform="translate(268 254) rotate(-38) scale(.22)" filter="url(#softShadow)">
+                <path d="M-292 0L-195-36H175C182-42 225-42 232-36H272C295-36 305-18 305 0S295 36 272 36H232C225 42 182 42 175 36H-195Z" fill="#0B132B" stroke="#0B132B" stroke-width="14" stroke-linejoin="round"/>
+                <path d="M225-34H270C290-34 300-18 300 0S290 34 270 34H225Z" fill="#EC4899" stroke="#0B132B" stroke-width="5"/>
+                <rect x="172" y="-37" width="58" height="74" rx="8" fill="#CBD5E1" stroke="#0B132B" stroke-width="5"/><path d="M192-37V37M212-37V37" stroke="#0B132B" stroke-width="4"/>
+                <polygon points="-288,0 -192,-34 -192,34" fill="#FDBA74" stroke="#0B132B" stroke-width="5"/><polygon points="-288,0 -240,-17 -240,17" fill="#1E293B"/>
+                <rect x="-192" y="-34" width="364" height="68" fill="url(#pencilYellow)" stroke="#0B132B" stroke-width="5"/>
+                <g transform="translate(-148 2)" fill="#16A34A" stroke="#0B132B" stroke-width="4"><circle cx="-8" cy="-8" r="10"/><circle cx="8" cy="-8" r="10"/><circle cx="-8" cy="8" r="10"/><circle cx="8" cy="8" r="10"/></g>
+                <text x="-12" y="13" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="38" fill="#fff" stroke="#0B132B" stroke-width="10" stroke-linejoin="round">Lucky Mongo</text><circle cx="144" r="23" fill="#1E3A8A" stroke="#fff" stroke-width="4"/><text x="144" y="9" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="25" fill="#fff">#2</text>
+              </g>
+
+<path d="M254 272Q260 252 282 255Q302 260 299 282Q295 303 270 302Q248 298 254 272Z" fill="url(#wingGrad)" stroke="var(--owl-dark)" stroke-width="2.2" stroke-linejoin="round" filter="url(#softShadow)"/>
+<path d="M266 258Q264 270 268 280M278 258Q277 270 281 280" fill="none" stroke="var(--owl-dark)" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+<g class="bunny-only" stroke="#0F172A" stroke-width="2" stroke-linejoin="round"><path d="M254 272Q260 252 282 255Q302 260 299 282Q295 303 270 302Q248 298 254 272Z" fill="#F8FAFC"/></g>
+</g>
+</g>
+</svg>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MockExamItem, PracticeItem } from '../src/types'
 import { buildMockSubmissionAnswers, isMockAnswerCorrect, selectMockExamItems } from '../src/lib/mockExam'
+import { getPhleMockExamTos, PHLE_MOCK_QUESTIONS } from '../src/lib/phleMockExam'
 
 const mcq = (id: string, subject: string, type = 'mcq'): PracticeItem => ({
   id,
@@ -15,6 +16,20 @@ const mcq = (id: string, subject: string, type = 'mcq'): PracticeItem => ({
 })
 
 describe('mock exam allocation and submission helpers', () => {
+  it('provides a complete, answerable 30-question set balanced across six PhLE modules', () => {
+    expect(PHLE_MOCK_QUESTIONS).toHaveLength(30)
+    expect(getPhleMockExamTos()).toHaveLength(6)
+    expect(getPhleMockExamTos().map(allocation => allocation.items)).toEqual([5, 5, 5, 5, 5, 5])
+    expect(PHLE_MOCK_QUESTIONS.every(item =>
+      item.question.options.length === 4
+      && item.answer.correctIndex >= 0
+      && item.answer.correctIndex < item.question.options.length
+      && item.rationale.length > 0,
+    )).toBe(true)
+    expect(PHLE_MOCK_QUESTIONS[0].answer.correctIndex).toBe(1)
+    expect(PHLE_MOCK_QUESTIONS[29].answer.correctIndex).toBe(3)
+  })
+
   it('selects only the requested valid items from each TOS subject', () => {
     const selected = selectMockExamItems([
       { subject: 'Chemistry', items: 1, weightPercent: 50 },

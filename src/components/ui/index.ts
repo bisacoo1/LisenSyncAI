@@ -16,5 +16,18 @@ export { Tooltip, type TooltipProps } from './Tooltip'
 export { AnimatedNumber, type AnimatedNumberProps } from './AnimatedNumber'
 export { Reveal, type RevealProps } from './Reveal'
 
-export { TtsMascot, TtsListenButtonContent, MASCOT_NAME, type TtsMascotVariant } from './TtsMascot'
+export {
+  TtsMascot,
+  TtsListenButtonContent,
+  MascotOutfitOverlay,
+  setEquippedMascotOutfit,
+  setMascotLayerSettings,
+  useMascotLayerSettings,
+  MASCOT_NAME,
+  type TtsMascotVariant,
+  type MascotLayerSettings,
+  type MascotOutfit,
+  type MascotProp,
+  type MascotPlumage,
+} from './TtsMascot'
 export { TtsMascotCard } from './TtsMascotCard'

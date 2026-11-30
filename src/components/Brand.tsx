@@ -5,10 +5,12 @@ import logoMark from '@/assets/logo-mark.png'
 export function Brand({
   inverse = false,
   compact = false,
+  subtitle = 'BS PHARMACY & PhLE',
   to = '/',
 }: {
   inverse?: boolean
   compact?: boolean
+  subtitle?: string
   to?: string
 }) {
   const uid = useId().replace(/:/g, '')
@@ -48,7 +50,7 @@ export function Brand({
         </svg>
       </span>
       <span className="brand-lockup-name">
-        Pharmora <span>AI</span> <small>BS PHARMACY & PhLE</small>
+        Pharmora <span>AI</span> {subtitle && <small>{subtitle}</small>}
       </span>
     </Link>
   )

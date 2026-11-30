@@ -1,24 +1,17 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { DEFAULT_PROGRAM } from '@/lib/syllabus'
 import { upsertProfile, useAuth } from '@/context/AuthContext'
-import type { StudyTrack } from '@/types'
-import { StudyTrackSelector } from '@/components/StudyTrackSelector'
 import { Button, Input, Icon, useToast } from '@/components/ui'
 
 export default function RegisterPage() {
   const nav = useNavigate()
   const { refreshProfile } = useAuth()
-  const [searchParams] = useSearchParams()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  // Respect the study mode the visitor picked on the landing page (?track=course).
-  const [track, setTrack] = useState<StudyTrack>(
-    searchParams.get('track') === 'course' ? 'course' : 'board'
-  )
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const { addToast } = useToast()
@@ -37,7 +30,7 @@ export default function RegisterPage() {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { full_name: fullName, track } },
+        options: { data: { full_name: fullName } },
       })
       if (error) {
         setError(error.message)
@@ -46,7 +39,7 @@ export default function RegisterPage() {
       const user = data.user
       if (user && data.session) {
         try {
-          await upsertProfile(user.id, DEFAULT_PROGRAM, fullName, null, track)
+          await upsertProfile(user.id, DEFAULT_PROGRAM, fullName, null, 'course')
           await refreshProfile(user.id)
         } catch (err: any) {
           console.warn('Profile upsert deferred:', err?.message)
@@ -137,27 +130,6 @@ export default function RegisterPage() {
             </button>
           }
         />
-        <StudyTrackSelector
-          value={track}
-          onChange={setTrack}
-          options={[
-            {
-              value: 'board',
-              title: 'Board exam',
-              description: 'PhLE candidate',
-            },
-            {
-              value: 'course',
-              title: 'Still studying',
-              description: 'BS Pharmacy student',
-            },
-          ]}
-        />
-        <p className="auth-field-hint">
-          {track === 'board'
-            ? 'Review across all 6 PhLE modules with practice and timed mock exams.'
-            : 'Organize your own subjects and turn your course notes into practice.'}
-        </p>
         <Button
           variant="primary"
           type="submit"

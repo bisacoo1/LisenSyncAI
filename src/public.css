@@ -1,4 +1,4 @@
-/* Public experience: Pharmora's clinical navy and Rx violet, with room to breathe.
+/* Public pages use Pharmora's clinical navy and blue accents on a warm canvas.
    Deliberately scoped so workspace themes and study tools remain unchanged. */
 :root :is(.public-site, .public-auth) {
   color-scheme: light;
@@ -26,6 +26,24 @@
   line-height: 1.6;
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
+}
+:root :is(.public-site) {
+  --public-warm-canvas: oklch(0.97703 0.01141 84.578);
+  --public-warm-band: #f3eee4;
+  --public-warm-soft: #fcfaf5;
+  --public-warm-border: #e9e1d4;
+  --primary: #1d56a8;
+  --primary-2: #164385;
+  --primary-3: #0f2f5f;
+  --on-primary: #fff;
+  --primary-bg: #e8f1fc;
+  --primary-border: #bfd6f6;
+  --accent: #0f766e;
+  --accent-2: #0c5d56;
+  --accent-bg: #e6f6f4;
+  --accent-border: #b5e4de;
+  --focus-ring: 0 0 0 3px #1d56a828;
+  background: var(--public-warm-canvas);
 }
 :is(.public-site, .public-auth) *,
 :is(.public-site, .public-auth) *::before,
@@ -117,8 +135,8 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: #ffffffed;
-  border-bottom: 1px solid #ececf3;
+  background: rgba(250, 247, 239, 0.93);
+  border-bottom: 1px solid var(--public-warm-border);
   backdrop-filter: blur(16px);
 }
 .public-header-inner {
@@ -265,9 +283,16 @@
 .public-hero h1 {
   font-size: clamp(43px, 4.5vw, 61px);
   line-height: 1.08;
-  letter-spacing: -0.055em;
-  font-weight: 680;
+  letter-spacing: -0.04em;
+  font-weight: 750;
   margin: 24px 0 23px;
+}
+.public-hero-accent {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: #d9bd79;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.11em;
 }
 .public-hero-copy > p {
   max-width: 405px;
@@ -675,11 +700,11 @@
   border-radius: 12px;
   box-shadow: 0 8px 25px #3c246310;
 }
-.public-lilo-note img {
+.public-lilo-note > .tts-mascot {
   border-radius: 50%;
+  overflow: hidden;
   width: 47px;
   height: 47px;
-  object-fit: contain;
 }
 .public-lilo-note > div {
   display: flex;
@@ -700,8 +725,8 @@
   margin: 0 0 0 8px;
 }
 .public-proof {
-  background: #fbfafd;
-  border-block: 1px solid #eeedf4;
+  background: var(--public-warm-band);
+  border-block: 1px solid var(--public-warm-border);
   padding: 24px 0 30px;
 }
 .public-proof p {
@@ -714,7 +739,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 66px;
+  gap: 35px;
 }
 .public-proof-tools > span {
   display: flex;
@@ -810,9 +835,50 @@
 .public-step-note svg {
   color: #8bbaa8;
 }
-.public-subject-section {
-  background: #f9f8fd;
+.public-study-section {
+  background: var(--public-warm-band);
   scroll-margin-top: 85px;
+}
+.public-board-section {
+  background: var(--public-warm-soft);
+  scroll-margin-top: 85px;
+}
+.public-board-modules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.public-board-module {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 16px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--public-warm-border);
+  border-radius: 12px;
+  background: #fff;
+}
+.public-board-module > span {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .04em;
+}
+.public-board-module h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.public-board-module > strong {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--accent-2);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 .public-subject-heading {
   display: flex;
@@ -902,7 +968,7 @@
   font-weight: 600;
   margin-top: auto;
 }
-.public-course-callout {
+.public-mode-callout {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -911,13 +977,13 @@
   margin-top: 28px;
   color: #6c657c;
 }
-.public-course-callout > span,
-.public-course-callout a {
+.public-mode-callout > span,
+.public-mode-callout a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.public-course-callout a {
+.public-mode-callout a {
   color: #8061b0;
   font-weight: 600;
 }
@@ -942,12 +1008,10 @@
   border-radius: 50%;
   box-shadow: 0 0 0 22px #faf7fe;
 }
-.public-tutor-art > img {
-  border-radius: 50%;
+.public-tutor-art > .tts-mascot {
   position: relative;
   width: 255px;
-  height: 255px;
-  object-fit: contain;
+  max-width: 100%;
   z-index: 1;
 }
 .public-tutor-bubble {
@@ -1018,8 +1082,8 @@
   margin-top: 14px;
 }
 .public-faq-section {
-  border-block: 1px solid #eeeaf5;
-  background: #fdfcfe;
+  border-block: 1px solid var(--public-warm-border);
+  background: var(--public-warm-soft);
   padding-block: 76px;
 }
 .public-faq {
@@ -1088,8 +1152,8 @@
 .public-footer {
   margin: 0;
   text-align: left;
-  background: #faf9fd;
-  border-top: 1px solid #eeebf4;
+  background: var(--public-warm-band);
+  border-top: 1px solid var(--public-warm-border);
   padding: 38px 0 22px;
 }
 .public-footer-top {
@@ -1214,6 +1278,20 @@
   width: 215px;
   height: 215px;
   object-fit: contain;
+}
+.public-auth-lilo-equipped {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 215px;
+  height: 215px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.public-auth-lilo-equipped > .tts-mascot {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
 }
 .public-auth-float {
   display: flex;
@@ -1606,16 +1684,18 @@
   .public-subject-card {
     padding: 22px;
   }
-  .public-course-callout {
+  .public-mode-callout {
     flex-direction: column;
     gap: 10px;
+  }
+  .public-board-modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .public-tutor {
     gap: 35px;
   }
-  .public-tutor-art > img {
+  .public-tutor-art > .tts-mascot {
     width: 210px;
-    height: 210px;
   }
   .public-tutor-orbit {
     width: 240px;
@@ -1866,9 +1946,9 @@
     padding: 9px 11px;
     gap: 8px;
   }
-  .public-lilo-note img {
+  .public-lilo-note > .tts-mascot {
     border-radius: 50%;
-    width: 38px;
+    width: 38px !important;
     height: 38px;
   }
   .public-lilo-note strong {
@@ -1989,18 +2069,21 @@
     width: 13px;
     flex-shrink: 0;
   }
-  .public-course-callout {
+  .public-mode-callout {
     margin-top: 22px;
     gap: 10px;
     font-size: 10px;
     text-align: center;
   }
-  .public-course-callout > span {
+  .public-mode-callout > span {
     gap: 6px;
   }
-  .public-course-callout > span svg {
+  .public-mode-callout > span svg {
     width: 18px;
     flex-shrink: 0;
+  }
+  .public-board-modules {
+    grid-template-columns: 1fr;
   }
   .public-tutor {
     grid-template-columns: 1fr;
@@ -2172,6 +2255,129 @@
   .public-auth .auth-form-heading h1 {
     font-size: 28px;
   }
+}
+:root .public-site .brand-lockup-mark {
+  background: var(--primary);
+}
+:root .public-site .brand-lockup-name > span {
+  color: var(--primary);
+}
+:root .public-site :is(a, button, summary):focus-visible {
+  outline-color: var(--primary);
+}
+.public-site .public-desktop-nav a:hover,
+.public-site .public-login-link:hover,
+.public-site .public-footer-top nav a:hover,
+.public-site .public-text-link:hover {
+  color: var(--primary);
+}
+.public-site .public-new,
+.public-site .public-pill {
+  color: var(--primary);
+  background: var(--primary-bg);
+  border-color: var(--primary-border);
+}
+.public-site .public-button {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 3px 0 var(--primary-3);
+}
+.public-site .public-button:hover {
+  background: var(--primary-2);
+  border-color: var(--primary-2);
+  box-shadow: 0 2px 0 var(--primary-3);
+}
+.public-site .public-button--outline {
+  color: var(--primary);
+  border-color: var(--primary-border);
+}
+.public-site .public-button--outline:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+.public-site .public-status-dot {
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-bg);
+}
+.public-site .public-hero-accent {
+  color: var(--primary);
+}
+.public-site .public-hero-visual::before,
+.public-site .public-step-art {
+  background: var(--primary-bg);
+}
+.public-site .public-preview-note,
+.public-site .public-section-label,
+.public-site .public-step-art,
+.public-site .public-step-art > span,
+.public-site .public-mode-callout a,
+.public-site .public-faq-list summary svg {
+  color: var(--primary);
+}
+.public-site .public-step-art > span {
+  border-color: var(--primary-border);
+}
+.public-site .public-step-art--2 {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.public-site .public-lilo-note {
+  border-color: var(--public-warm-border);
+}
+.public-site .public-lilo-sparkle {
+  color: var(--primary);
+}
+.public-site .public-proof-tools svg {
+  color: #527da8;
+}
+.public-site .preview-sidebar .active {
+  background: #173b56;
+  color: #b5d8ff;
+}
+.public-site .preview-sidebar .preview-mini-logo,
+.public-site .preview-plan-icon {
+  color: #b5d8ff;
+}
+.public-site .preview-user {
+  background: #1d56a8;
+  color: #fff;
+}
+.public-site .preview-plan-icon {
+  background: #173b56;
+}
+.public-site .preview-ring {
+  border-color: #67b8e3;
+  color: #d5efff;
+}
+.public-site .preview-section-title > span {
+  color: #92a9c1;
+}
+.public-site .preview-question-meta > span:first-child {
+  color: #9fcff0;
+}
+.public-site .preview-options button:hover {
+  border-color: #67b8e3;
+}
+.public-site .preview-feedback button {
+  color: #b5d8ff;
+}
+.public-site .public-tutor-orbit {
+  background: var(--primary-bg);
+  box-shadow: 0 0 0 22px var(--public-warm-soft);
+}
+.public-site .public-tutor-bubble,
+.public-site .public-audio-chip {
+  border-color: var(--public-warm-border);
+}
+.public-site .public-tutor-bubble {
+  color: #315d8a;
+}
+.public-site .public-audio-chip {
+  color: var(--accent);
+}
+.public-site .public-tutor-copy li svg {
+  color: var(--accent);
 }
 @media (prefers-reduced-motion: reduce) {
   html {

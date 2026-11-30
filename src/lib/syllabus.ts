@@ -45,7 +45,7 @@ export const PHARMACY_SUBJECTS: SubjectDetail[] = [
     moduleCode: 'Module 5',
     description: 'Dosage form design, compounding, physical pharmacy, and pharmaceutical calculations.',
     items: 17,
-    weightPercent: 17,
+    weightPercent: 17.5,
     icon: 'pill',
   },
   {

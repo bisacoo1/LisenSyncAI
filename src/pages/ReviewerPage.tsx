@@ -3,22 +3,29 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { WorkspacePageHeader } from '@/components/WorkspacePageHeader'
 import { useAuth } from '@/context/AuthContext'
 import { getProgram } from '@/lib/syllabus'
-import { aiConfigured, generateFlashcardsFromFile, generatePracticeItemsFromFile, extractTextFromFile, generateMaterialTitle, type MaterialSource } from '@/lib/ai'
+import { aiConfigured, classifyPhLEModule, generateFlashcardsFromFile, generatePracticeItemsFromFile, extractTextFromFile, generateMaterialTitle, type MaterialSource } from '@/lib/ai'
 import { removeReviewFile, uploadReviewFile, assertReviewFile } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import type { PracticeType, ReviewMaterial } from '@/types'
 import { Card, CardContent, Button, Badge, Icon, Select, useToast } from '@/components/ui'
 
 type GeneratedStudySet = 'flashcards' | Exclude<PracticeType, 'flashcard_drill'>
+type GenerationStatus = 'pending' | 'generating' | 'complete' | 'failed'
 type UploadStage = 'uploading' | 'extracting' | 'saving' | 'generating'
 type UploadMode = 'file' | 'text'
+const STUDY_SET_GENERATION_CONCURRENCY = 3
 const MAX_PASTED_TEXT_CHARS = 30_000
 const DEFAULT_COURSE_SUBJECT = 'General'
 const COURSE_STUDY_SETS: { type: GeneratedStudySet; label: string }[] = [
   { type: 'flashcards', label: 'flashcards' },
   { type: 'mcq', label: 'multiple choice questions' },
+  { type: 'calculation', label: 'pharmaceutical calculation drills' },
   { type: 'enumeration', label: 'enumeration questions' },
   { type: 'identification', label: 'identification questions' },
+]
+const BOARD_UPLOAD_STUDY_SETS: { type: GeneratedStudySet; label: string }[] = [
+  { type: 'flashcards', label: 'flashcards' },
+  { type: 'calculation', label: 'pharmaceutical calculation drills' },
 ]
 
 function fileIcon(mimeType: string | null | undefined) {
@@ -68,7 +75,7 @@ export default function ReviewerPage() {
   const [pastedText, setPastedText] = useState('')
   const [fileReady, setFileReady] = useState(false)
   const [uploadStage, setUploadStage] = useState<UploadStage | null>(null)
-  const [generationStep, setGenerationStep] = useState(0)
+  const [generationStatuses, setGenerationStatuses] = useState<Record<string, GenerationStatus>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -83,11 +90,12 @@ export default function ReviewerPage() {
   const { addToast } = useToast()
   const isCourse = profile?.track === 'course'
   const aiIsConfigured = aiConfigured()
+  const automaticStudySets = isCourse ? COURSE_STUDY_SETS : BOARD_UPLOAD_STUDY_SETS
   const uploadSteps: { stage: UploadStage; label: string }[] = [
     ...(uploadMode === 'file' ? [{ stage: 'uploading' as const, label: file?.type.startsWith('image/') ? 'Uploading photo' : 'Uploading file' }] : []),
-    ...(aiIsConfigured ? [{ stage: 'extracting' as const, label: uploadMode === 'text' ? 'Analyzing pasted text' : 'Analyzing material' }] : []),
+    ...(aiIsConfigured ? [{ stage: 'extracting' as const, label: !isCourse ? 'Tagging PhLE module' : uploadMode === 'text' ? 'Analyzing pasted text' : 'Analyzing material' }] : []),
     { stage: 'saving', label: 'Saving reviewer' },
-    ...(aiIsConfigured ? [{ stage: 'generating' as const, label: isCourse ? 'Creating study sets' : 'Generating flashcards' }] : []),
+    ...(aiIsConfigured ? [{ stage: 'generating' as const, label: isCourse ? 'Creating study sets' : 'Generating flashcards & calculations' }] : []),
   ]
   const currentUploadStep = uploadStage
     ? uploadSteps.findIndex(step => step.stage === uploadStage)
@@ -121,19 +129,27 @@ export default function ReviewerPage() {
     ? [
         { value: 'flashcards', label: 'Flashcards' },
         { value: 'mcq', label: 'Multiple choice' },
+        { value: 'calculation', label: 'Pharmaceutical calculations' },
         { value: 'enumeration', label: 'Enumeration' },
         { value: 'identification', label: 'Identification' },
       ]
     : [
         { value: 'flashcards', label: 'Flashcards' },
         { value: 'mcq', label: 'PhLE situational MCQs' },
+        { value: 'calculation', label: 'Pharmaceutical calculations' },
         { value: 'diagnosis', label: 'Clinical & concept diagnosis' },
         { value: 'sequence', label: 'Priority & sequence ordering' },
       ]
 
   async function loadMaterials() {
     if (!profile) return
-    const { data } = await supabase.from('review_materials').select('*').eq('user_id', profile.id).order('created_at', { ascending: false })
+    const activeTrack = profile.track || 'board'
+    const { data } = await supabase
+      .from('review_materials')
+      .select('*')
+      .eq('user_id', profile.id)
+      .eq('study_track', activeTrack)
+      .order('created_at', { ascending: false })
     const list = (data as ReviewMaterial[]) || []
     setMaterials(list)
     if (list.length && !selectedMaterial) setSelectedMaterial(searchParams.get('material') || list[0].id)
@@ -173,19 +189,21 @@ export default function ReviewerPage() {
     const selectedFile = uploadMode === 'file' ? file : null
     const materialText = uploadMode === 'text' ? pastedText.trim() : ''
     if (!profile || !user || !program || (!selectedFile && !materialText)) return
-    const materialSubject = isCourse ? DEFAULT_COURSE_SUBJECT : subject
-    if (!materialSubject) { setErr('Subject is required.'); return }
+    const fallbackSubject = isCourse ? DEFAULT_COURSE_SUBJECT : subject
+    if (!fallbackSubject) { setErr('Subject is required.'); return }
     if (materialText.length > MAX_PASTED_TEXT_CHARS) {
       setErr(`Pasted text must be ${MAX_PASTED_TEXT_CHARS.toLocaleString()} characters or fewer.`)
       return
     }
     setErr(null); setMsg(null)
     setUploadStage(selectedFile ? 'uploading' : aiIsConfigured ? 'extracting' : 'saving')
-    setGenerationStep(0)
+    setGenerationStatuses({})
     let storagePath = ''
     let extractedText = materialText
     let materialTitle = selectedFile ? filenameMaterialTitle(selectedFile.name) : pastedTextMaterialTitle(materialText)
     let extractError: string | null = null
+    let moduleTagError: string | null = !isCourse && !aiIsConfigured ? 'AI is not configured.' : null
+    let materialSubject = fallbackSubject
     try {
       if (selectedFile) {
         assertReviewFile(selectedFile)
@@ -203,18 +221,26 @@ export default function ReviewerPage() {
             extractError = e.message
           }
         }
+        const materialSource: MaterialSource = extractedText.trim()
+          ? { documentText: extractedText }
+          : { storagePath, mimeType: selectedFile?.type }
+        if (!isCourse) {
+          setBusy('Classifying PhLE module...')
+          try {
+            materialSubject = await classifyPhLEModule(materialSource, program.key)
+          } catch (classificationError) {
+            moduleTagError = getErrorMessage(classificationError)
+          }
+        }
         setBusy('Generating reviewer title...')
-        materialTitle = await generateMaterialTitle(
-          extractedText.trim()
-            ? { documentText: extractedText }
-            : { storagePath, mimeType: selectedFile?.type },
-        )
+        materialTitle = await generateMaterialTitle(materialSource)
       }
 
       setUploadStage('saving')
       setBusy('Saving reviewer...')
       const { data, error } = await supabase.from('review_materials').insert({
         user_id: user.id, title: materialTitle, board_program: program.key, subject: materialSubject,
+        study_track: isCourse ? 'course' : 'board',
         source_filename: selectedFile?.name || 'Pasted text',
         file_uri: storagePath || null,
         mime_type: selectedFile?.type || 'text/plain',
@@ -225,62 +251,93 @@ export default function ReviewerPage() {
       const savedMaterial = data as ReviewMaterial
       if (isCourse && materialSubject.trim()) {
         await supabase.from('user_subjects').upsert(
-          { user_id: user.id, name: materialSubject },
-          { onConflict: 'user_id,name', ignoreDuplicates: true }
+          { user_id: user.id, name: materialSubject, study_track: profile.track || 'board' },
+          { onConflict: 'user_id,name,study_track', ignoreDuplicates: true }
         )
       }
       storagePath = ''
       setFile(null); setFileReady(false); setPastedText('')
 
-      if (isCourse) {
-        if (!aiIsConfigured) {
+      if (!aiIsConfigured) {
+        if (isCourse) {
           setMsg(`Reviewer "${materialTitle}" saved under General. ${selectedFile ? 'The file name' : 'The first line of your text'} was used because AI is not configured.`)
           setErr('Automatic generation did not run. Configure AI, then generate study sets from this saved reviewer.')
           addToast({ type: 'error', title: 'AI is not configured', message: 'Study sets were not generated. Configure AI to generate them from this saved reviewer.' })
         } else {
-          const generated: string[] = []
-          const failures: string[] = []
-          setUploadStage('generating')
-
-          for (const [index, studySet] of COURSE_STUDY_SETS.entries()) {
-            setGenerationStep(index + 1)
-            setBusy(`Generating ${studySet.label}...`)
-            try {
-              const count = await generateStudySet(studySet.type, savedMaterial)
-              generated.push(`${count} ${studySet.label}`)
-            } catch (generationError) {
-              failures.push(`${studySet.label}: ${getErrorMessage(generationError)}`)
-            }
-          }
-
-          if (failures.length) {
-            setMsg(`Reviewer "${materialTitle}" saved. Generated ${generated.join(', ') || 'no study sets'}.`)
-            setErr(`Some study sets could not be generated: ${failures.join(' | ')}`)
-            addToast({ type: 'error', title: 'Some study sets were not generated', message: failures.join('; ') })
-          } else {
-            const extractionNote = extractError ? ' Text extraction failed, so generation used the saved file.' : ''
-            setMsg(`Reviewer "${materialTitle}" saved. Automatically generated ${generated.join(', ')}.${extractionNote}`)
-            addToast({ type: 'success', title: 'Study sets ready', message: `${materialTitle}: flashcards, multiple choice, enumeration, and identification.` })
-          }
-        }
-      } else {
-        if (aiIsConfigured) {
-          setUploadStage('generating')
-          setBusy('Generating flashcards...')
-          try {
-            const count = await generateStudySet('flashcards', savedMaterial)
-            setMsg(`Material "${materialTitle}" saved. Generated ${count} flashcards.`)
-            addToast({ type: 'success', title: 'Flashcards ready', message: materialTitle })
-          } catch (generationError) {
-            setMsg(`Material "${materialTitle}" was saved.`)
-            setErr(`Flashcards could not be generated: ${getErrorMessage(generationError)}`)
-            addToast({ type: 'error', title: 'Flashcards were not generated', message: getErrorMessage(generationError) })
-          }
-        } else {
-          setMsg(`Material "${materialTitle}" saved. Configure AI to generate flashcards from it.`)
+          setMsg(`Reviewer "${materialTitle}" saved under ${materialSubject}. Automatic PhLE tagging was unavailable because AI is not configured; the selected module was kept.`)
           addToast({ type: 'success', title: 'Material saved', message: materialTitle })
         }
-        if (extractError) setErr(extractError)
+      } else {
+        const generated: string[] = []
+        const failures: string[] = []
+        let noCalculationItems = false
+        setUploadStage('generating')
+        setBusy('Generating study sets...')
+        const pendingStatuses: Record<string, GenerationStatus> = {}
+        automaticStudySets.forEach(studySet => { pendingStatuses[studySet.type] = 'pending' })
+        setGenerationStatuses(pendingStatuses)
+        const outcomes: Array<{ count: number } | { error: string } | undefined> = new Array(automaticStudySets.length)
+        let nextStudySetIndex = 0
+
+        await Promise.all(Array.from(
+          { length: Math.min(STUDY_SET_GENERATION_CONCURRENCY, automaticStudySets.length) },
+          async () => {
+            while (nextStudySetIndex < automaticStudySets.length) {
+              const index = nextStudySetIndex
+              nextStudySetIndex += 1
+              const studySet = automaticStudySets[index]
+              setGenerationStatuses(statuses => ({ ...statuses, [studySet.type]: 'generating' }))
+              try {
+                outcomes[index] = { count: await generateStudySet(studySet.type, savedMaterial) }
+                setGenerationStatuses(statuses => ({ ...statuses, [studySet.type]: 'complete' }))
+              } catch (generationError) {
+                outcomes[index] = { error: getErrorMessage(generationError) }
+                setGenerationStatuses(statuses => ({ ...statuses, [studySet.type]: 'failed' }))
+              }
+            }
+          },
+        ))
+
+        automaticStudySets.forEach((studySet, index) => {
+          const outcome = outcomes[index]
+          if (!outcome) {
+            failures.push(`${studySet.label}: Generation did not complete.`)
+          } else if ('error' in outcome) {
+            failures.push(`${studySet.label}: ${outcome.error}`)
+          } else if (studySet.type === 'calculation' && outcome.count === 0) {
+            noCalculationItems = true
+          } else {
+            generated.push(`${outcome.count} ${studySet.label}`)
+          }
+        })
+
+        const details = [
+          !isCourse
+            ? moduleTagError
+              ? `Automatic module tagging failed, so the selected module (${materialSubject}) was used.`
+              : `AI tagged this reviewer as ${materialSubject}.`
+            : '',
+          noCalculationItems
+            ? 'No calculation drills were created because the source did not contain enough information for a solvable problem.'
+            : '',
+          extractError ? 'Text extraction failed, so generation used the saved file.' : '',
+        ].filter(Boolean).join(' ')
+
+        if (failures.length) {
+          setMsg(`Reviewer "${materialTitle}" saved under ${materialSubject}. Generated ${generated.join(', ') || 'no study sets'}. ${details}`)
+          setErr(`Some study sets could not be generated: ${failures.join(' | ')}`)
+          addToast({ type: 'error', title: 'Some study sets were not generated', message: failures.join('; ') })
+        } else {
+          setMsg(`Reviewer "${materialTitle}" saved under ${materialSubject}. Generated ${generated.join(', ') || 'no study sets'}. ${details}`)
+          addToast({ type: 'success', title: 'Study sets ready', message: `${materialTitle}: ${generated.join(', ') || 'no study sets'}.` })
+        }
+        if (moduleTagError) {
+          addToast({
+            type: 'warning',
+            title: 'Using selected PhLE module',
+            message: `${materialSubject} was kept because automatic tagging failed: ${moduleTagError}`,
+          })
+        }
       }
 
       await loadMaterials()
@@ -315,7 +372,7 @@ export default function ReviewerPage() {
         count: 10
       })
       if (cards.length) {
-        const rows = cards.map(c => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, front: c.front, back: c.back }))
+        const rows = cards.map(c => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, study_track: profile.track || 'board', front: c.front, back: c.back }))
         const { error } = await supabase.from('flashcards').insert(rows)
         if (error) throw error
       }
@@ -331,7 +388,7 @@ export default function ReviewerPage() {
       count: 5
     })
     if (items.length) {
-      const rows = items.map(it => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, type, question: it.question, answer: it.answer, rationale: it.rationale }))
+      const rows = items.map(it => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, study_track: profile.track || 'board', type, question: it.question, answer: it.answer, rationale: it.rationale }))
       const { error } = await supabase.from('practice_items').insert(rows)
       if (error) throw error
     }
@@ -348,6 +405,10 @@ export default function ReviewerPage() {
         setMsg(`Generated ${count} flashcards for ${mat.subject}.`)
         navigate(`/practice?mode=flashcards&subject=${encodeURIComponent(mat.subject)}&material=${encodeURIComponent(mat.id)}`)
       } else {
+        if (type === 'calculation' && count === 0) {
+          setMsg(`No calculation drills were generated for ${mat.subject}; the material did not contain enough information for a solvable problem.`)
+          return
+        }
         addToast({ type: 'success', title: `${type.toUpperCase()} generated`, message: `${count} ${type} items for ${mat.subject}` })
         setMsg(`Generated ${count} ${type} items for ${mat.subject}.`)
       }
@@ -356,6 +417,10 @@ export default function ReviewerPage() {
   }
 
   const selectedMaterialRecord = materials.find(material => material.id === selectedMaterial)
+  const finishedGenerationCount = automaticStudySets.filter(({ type }) =>
+    generationStatuses[type] === 'complete' || generationStatuses[type] === 'failed'
+  ).length
+  const activeGenerationCount = automaticStudySets.filter(({ type }) => generationStatuses[type] === 'generating').length
 
   if (!profile || !program) return null
 
@@ -364,8 +429,8 @@ export default function ReviewerPage() {
       <WorkspacePageHeader
         eyebrow={isCourse ? 'STUDY LIBRARY' : 'PHARMACY STUDY LIBRARY'} index="02" title={<>Your <em>{isCourse ? 'reviewers' : 'Pharmacy reviewers'}.</em></>}
         description={isCourse
-          ? 'Upload your course notes once. Saving a reviewer automatically creates flashcards, multiple choice, enumeration, and identification practice.'
-          : 'Give your BS Pharmacy notes a new life. Upload lecture decks, drug monographs, or review handouts to create PhLE flashcards and clinical drills.'}
+        ? 'Upload your course notes once. Saving a reviewer automatically creates flashcards, multiple choice, calculation, enumeration, and identification practice.'
+        : 'Upload lecture decks, drug monographs, or review handouts for automatic PhLE module tagging, flashcards, and formula-based calculation drills.'}
         action={!aiIsConfigured && <Badge variant="warning" size="md"><Icon name="alert-triangle" size={12} /> AI not configured</Badge>}
       />
 
@@ -392,7 +457,7 @@ export default function ReviewerPage() {
         </Card>
       )}
 
-      {/* Upload section: course study sets generate automatically after the material is saved. */}
+      {/* Study sets are generated automatically after a material is saved. */}
       <section className="upload-section reviewer-upload-section" style={{ marginBottom: 24 }}>
         <div className="upload-section-header reviewer-upload-heading" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <Icon name="upload" size={20} style={{ color: 'var(--primary)' }} />
@@ -408,14 +473,19 @@ export default function ReviewerPage() {
                   Course reviewers are automatically grouped under <strong>{DEFAULT_COURSE_SUBJECT}</strong>.
                 </p>
               ) : (
-                <Select
-                  label="PhLE Module / Subject"
-                  value={subject}
-                  onChange={e => setSubject(e.target.value)}
-                  options={program.subjectDetails.map(m => ({ value: m.name, label: `${m.moduleCode} — ${m.name} (${m.weightPercent}%)` }))}
-                  leftIcon="pill"
-                  fullWidth
-                />
+                <>
+                  <Select
+                    label="Selected PhLE Module (fallback)"
+                    value={subject}
+                    onChange={e => setSubject(e.target.value)}
+                    options={program.subjectDetails.map(m => ({ value: m.name, label: `${m.moduleCode} — ${m.name} (${m.weightPercent}%)` }))}
+                    leftIcon="pill"
+                    fullWidth
+                  />
+                  <p style={{ margin: '-10px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                    AI tags each saved reviewer from its contents. This selection is used if tagging is unavailable.
+                  </p>
+                </>
               )}
 
               <div className="reviewer-upload-tabs" role="group" aria-label="Choose a material input method">
@@ -561,29 +631,57 @@ export default function ReviewerPage() {
               </div>
 
               {uploadStage && currentUploadStep >= 0 && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 12,
-                    padding: 14,
-                    border: '1px solid var(--primary-border)',
-                    borderRadius: 10,
-                    background: 'var(--primary-bg)',
-                  }}
-                >
-                  <Icon name="loader" size={19} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-                  <div>
-                    <strong style={{ display: 'block', color: 'var(--text)', fontSize: 13 }}>
-                      {uploadSteps[currentUploadStep].label}
-                    </strong>
-                    <span style={{ display: 'block', marginTop: 4, color: 'var(--muted)', fontSize: 12 }}>
+                <div className="reviewer-upload-progress" role="status" aria-live="polite" aria-busy="true">
+                  <div className="reviewer-upload-progress-heading">
+                    <span className="reviewer-upload-progress-indicator" aria-hidden="true" />
+                    <div>
+                      <strong>Preparing your reviewer</strong>
+                      <span>{uploadSteps[currentUploadStep].label}</span>
+                    </div>
+                    <small>
                       Step {currentUploadStep + 1} of {uploadSteps.length}
-                      {uploadStage === 'generating' ? ` · Study set ${generationStep || 1} of ${isCourse ? COURSE_STUDY_SETS.length : 1}` : ''}
-                    </span>
+                    </small>
                   </div>
+                  <ol className="reviewer-upload-stage-list" aria-label="Reviewer preparation progress">
+                    {uploadSteps.map((step, index) => (
+                      <li
+                        key={step.stage}
+                        className={index < currentUploadStep ? 'is-complete' : index === currentUploadStep ? 'is-current' : ''}
+                        aria-current={index === currentUploadStep ? 'step' : undefined}
+                      >
+                        <span className="reviewer-upload-stage-marker" aria-hidden="true">
+                          {index < currentUploadStep ? <Icon name="check" size={12} /> : index + 1}
+                        </span>
+                        <span>{step.label}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {uploadStage === 'generating' && (
+                    <div className="reviewer-generation-progress">
+                      <div className="reviewer-generation-progress-heading">
+                        <strong>Creating study sets</strong>
+                        <span>{finishedGenerationCount} of {automaticStudySets.length} finished · {activeGenerationCount} active</span>
+                      </div>
+                      <ol className="reviewer-generation-steps" aria-label="Study-set generation progress">
+                        {automaticStudySets.map((studySet, index) => {
+                          const status = generationStatuses[studySet.type] || 'pending'
+                          return (
+                            <li
+                              key={studySet.type}
+                              className={`is-${status}`}
+                              aria-label={`${studySet.label}: ${status}`}
+                            >
+                              <span aria-hidden="true">
+                                {status === 'complete' ? <Icon name="check" size={12} /> : status === 'failed' ? '!' : index + 1}
+                              </span>
+                              {studySet.label}
+                            </li>
+                          )
+                        })}
+                      </ol>
+                      <p>Large documents can take a little while to process. You can stay on this page.</p>
+                    </div>
+                  )}
                 </div>
               )}
 

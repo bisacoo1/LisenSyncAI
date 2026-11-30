@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { getProgram, getSubjectDetail } from '@/lib/syllabus'
 import { supabase } from '@/lib/supabase'
-import { PASSING_RATE, type DiagnosisAnswer, type DiagnosisQuestion, type McqAnswer, type McqQuestion, type MockExam, type MockExamItem, type PracticeItem, type SequenceAnswer, type SequenceQuestion } from '@/types'
-import { buildMockSubmissionAnswers, isMockAnswerCorrect, selectMockExamItems } from '@/lib/mockExam'
+import { PASSING_RATE, type DiagnosisAnswer, type DiagnosisQuestion, type McqAnswer, type McqQuestion, type MockExam, type MockExamItem, type SequenceAnswer, type SequenceQuestion } from '@/types'
+import { buildMockSubmissionAnswers, isMockAnswerCorrect } from '@/lib/mockExam'
+import { getPhleMockExamTos, PHLE_MOCK_QUESTIONS } from '@/lib/phleMockExam'
 import LevelUpCelebration from '@/components/LevelUpCelebration'
 import { AnimatedNumber, Card, CardHeader, CardContent, Button, Badge, ProgressBar, Icon, EmptyState, Skeleton, Modal, useToast } from '@/components/ui'
 
@@ -162,22 +163,16 @@ export default function MockExamPage() {
     if (!profile || !user || !program) return
     setBusy(true); setErr(null); setMsg(null)
     try {
-      const { data, error: poolError } = await supabase
-        .from('practice_items')
-        .select('*')
-        .eq('user_id', user.id)
-        .in('subject', program.tos.map(allocation => allocation.subject))
-        .in('type', ['mcq', 'diagnosis', 'sequence'])
-      if (poolError) throw poolError
-      const pool = selectMockExamItems(program.tos, (data as PracticeItem[]) || [])
+      const pool = PHLE_MOCK_QUESTIONS
+      const tos = getPhleMockExamTos()
       const { data: ex, error } = await supabase.from('mock_exams').insert({
-        user_id: user.id, board_program: program.key, title: `${program.name} - Mock Simulation`,
-        duration_minutes: program.mockDurationMinutes, tos: program.tos, total_items: pool.length, status: 'in_progress'
+        user_id: user.id, board_program: program.key, title: `${program.name} - PHLE Practice Set`,
+        duration_minutes: program.mockDurationMinutes, tos, total_items: pool.length, status: 'in_progress'
       }).select().single()
       if (error) throw error
       const examId = (ex as any).id
       const rows = pool.map((p, i) => ({
-        exam_id: examId, practice_item_id: p.id, subject: p.subject, type: p.type,
+        exam_id: examId, practice_item_id: null, subject: p.subject, type: 'mcq',
         question: p.question, answer: p.answer, rationale: p.rationale, position: i
       }))
       const { error: ierr } = await supabase.from('mock_exam_items').insert(rows)
@@ -294,7 +289,7 @@ export default function MockExamPage() {
             <Icon name="timer" size={48} style={{ color: 'var(--muted)', marginBottom: 16 }} />
             <h3 style={{ margin: '0 0 8px' }}>Mock exams are for board candidates</h3>
             <p style={{ margin: '0 0 20px', color: 'var(--muted)' }}>
-              Timed mock simulations follow the official Pharmacists Licensure Examination Table of Specifications.
+              This practice set covers all six Pharmacists Licensure Examination modules.
               Since you're still studying, practice mode with your own subjects is the better fit.
             </p>
             <Link to="/practice"><Button variant="primary" leftIcon="brain">Go to Practice</Button></Link>
@@ -312,7 +307,7 @@ export default function MockExamPage() {
   if (!exam) {
     return (
       <div className="container workspace-page">
-        <WorkspacePageHeader eyebrow="PhLE BOARD SIMULATION" index="04" title={<>Your <em>PhLE mock exam.</em></>} description="Experience a timed 6-module Pharmacist Licensure Examination simulation weighted to the PRC Table of Specifications. Answers and rationales appear after you submit." />
+        <WorkspacePageHeader eyebrow="PHLE BOARD SIMULATION" index="04" title={<>Your <em>PhLE mock exam.</em></>} description="Take a timed 30-question practice set covering all six Pharmacist Licensure Examination modules. Answers and rationales appear after you submit." />
 
         {err && (
           <div role="alert" style={{ marginBottom: 16, padding: 16, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', borderRadius: 10, color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -323,18 +318,18 @@ export default function MockExamPage() {
 
         <div className="grid grid-2">
           <Card variant="elevated">
-            <CardHeader title={program.name} icon="pill" subtitle={`${program.mockDurationMinutes} minutes • ${program.subjects.length} PhLE modules • ${PASSING_RATE}% overall + no subject below 50%`} />
+            <CardHeader title={program.name} icon="pill" subtitle={`${program.mockDurationMinutes} minutes • ${PHLE_MOCK_QUESTIONS.length} questions • ${PASSING_RATE}% overall + no subject below 50%`} />
             <CardContent>
               <div style={{ marginBottom: 20 }}>
-                <h4 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>PhLE Table of Specifications (TOS)</h4>
-                <div className="table-wrapper" role="region" aria-label="PhLE exam specifications, scrollable table" tabIndex={0} style={{ overflowX: 'auto' }}>
+                <h4 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>Practice Set Coverage</h4>
+                <div className="table-wrapper" role="region" aria-label="Practice set module coverage, scrollable table" tabIndex={0} style={{ overflowX: 'auto' }}>
                   <table className="table">
-                    <thead><tr><th>PhLE Module</th><th style={{width: 80}}>Items</th><th style={{width: 100}}>Weight</th></tr></thead>
+                    <thead><tr><th>PhLE Module</th><th style={{width: 80}}>Items</th><th style={{width: 100}}>Set share</th></tr></thead>
                     <tbody>
-                      {program.tos.map(t => {
-                        const detail = getSubjectDetail(t.subject)
+                      {getPhleMockExamTos().map(allocation => {
+                        const detail = getSubjectDetail(allocation.subject)
                         return (
-                          <tr key={t.subject}>
+                          <tr key={allocation.subject}>
                             <td>
                               <div className="subject-cell">
                                 {detail && (
@@ -343,13 +338,13 @@ export default function MockExamPage() {
                                   </span>
                                 )}
                                 <div>
-                                  <div>{t.subject}</div>
+                                  <div>{allocation.subject}</div>
                                   {detail && <span className="subject-cell-sub">{detail.moduleCode}</span>}
                                 </div>
                               </div>
                             </td>
-                            <td style={{fontVariantNumeric: 'tabular-nums', fontWeight: 600}}>{t.items}</td>
-                            <td style={{fontVariantNumeric: 'tabular-nums', color: 'var(--muted)'}}>{t.weightPercent}%</td>
+                            <td style={{fontVariantNumeric: 'tabular-nums', fontWeight: 600}}>{allocation.items}</td>
+                            <td style={{fontVariantNumeric: 'tabular-nums', color: 'var(--muted)'}}>{allocation.weightPercent}%</td>
                           </tr>
                         )
                       })}
@@ -381,7 +376,7 @@ export default function MockExamPage() {
                 </li>
                 <li style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <Icon name="book-open" size={18} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 2 }} />
-                  <span>Questions drawn from your generated practice bank per subject allocation.</span>
+                  <span>Includes five fixed practice questions from each of the six PhLE modules.</span>
                 </li>
                 <li style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   <Icon name="bar-chart" size={18} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: 2 }} />
@@ -389,11 +384,11 @@ export default function MockExamPage() {
                 </li>
               </ul>
               <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-                <strong style={{ color: 'var(--text-dim)' }}>Sources &amp; standards.</strong> Subject weights and item
-                counts follow the PRC Board of Pharmacy Table of Specifications (PRB Pharmacy Resolution No. 10, s. 2013,
-                as used in the official PRC exam program). The passing rule (75% general weighted average, no subject
-                below 50% in any subject) follows PRB Pharmacy Resolution No. 01(A), s. 2011, amending Res. No. 86, s. 1986,
-                pursuant to RA 10918 (Pharmacy Act). Verify against the latest official PRC board resolution before exam day.
+                <strong style={{ color: 'var(--text-dim)' }}>Sources &amp; standards.</strong> This practice set gives
+                each PhLE module equal coverage; it does not mirror the official PRC Table of Specifications (PRB Pharmacy
+                Resolution No. 10, s. 2013). The passing rule (75% general weighted average, no subject below 50% in any
+                subject) follows PRB Pharmacy Resolution No. 01(A), s. 2011, amending Res. No. 86, s. 1986, pursuant to
+                RA 10918 (Pharmacy Act). Verify against the latest official PRC board resolution before exam day.
               </div>
             </CardContent>
           </Card>

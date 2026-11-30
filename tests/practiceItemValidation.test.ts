@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { getEnumerationPromptCount, validateGeneratedPracticeItems } from '../src/lib/practiceItemValidation'
+import {
+  getEnumerationPromptCount,
+  validateGeneratedPhLEModule,
+  validateGeneratedPracticeItems,
+} from '../src/lib/practiceItemValidation'
 
 describe('validateGeneratedPracticeItems', () => {
   it('accepts a complete MCQ and attaches trusted request metadata', () => {
@@ -52,5 +56,38 @@ describe('validateGeneratedPracticeItems', () => {
       question: { prompt: 'Enumerate the five rate-limiting steps.' },
       answer: { items: ['Step A', 'Step B'] },
     }], 'enumeration', 'Pharmacy', 'pharmacy')).toThrow(/prompt requests 5 items but answer contains 2/)
+  })
+
+  it('accepts calculation items with a finite numeric answer, precision, formula, and rationale', () => {
+    const [item] = validateGeneratedPracticeItems([{
+      question: {
+        stem: 'Calculate the dose volume for the stated concentration.',
+        formula: 'Volume = dose ÷ concentration',
+        resultUnit: 'mL',
+      },
+      answer: { value: 2.5, precision: 1 },
+      rationale: 'Divide the prescribed dose by the concentration to obtain 2.5 mL.',
+    }], 'calculation', 'Pharmaceutics', 'pharmacy')
+
+    expect(item).toMatchObject({
+      type: 'calculation',
+      answer: { value: 2.5, precision: 1 },
+      question: { resultUnit: 'mL' },
+    })
+  })
+
+  it('rejects invalid calculation answer precision and permits no items when the source has no solvable calculation', () => {
+    expect(() => validateGeneratedPracticeItems([{
+      question: { stem: 'Calculate the result.', formula: 'a ÷ b', resultUnit: 'mL' },
+      answer: { value: 2, precision: 7 },
+      rationale: 'Calculate the result.',
+    }], 'calculation', 'Pharmaceutics', 'pharmacy')).toThrow(/invalid calculation item/)
+    expect(validateGeneratedPracticeItems([], 'calculation', 'Pharmaceutics', 'pharmacy')).toEqual([])
+  })
+
+  it('accepts only a module name present in the PhLE syllabus', () => {
+    const modules = ['Pharmaceutical Chemistry', 'Pharmaceutics']
+    expect(validateGeneratedPhLEModule({ module: 'pharmaceutics' }, modules)).toBe('Pharmaceutics')
+    expect(() => validateGeneratedPhLEModule({ module: 'Pharmacology' }, modules)).toThrow(/valid PhLE module tag/)
   })
 })

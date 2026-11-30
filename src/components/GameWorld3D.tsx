@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import rxRunnerLiloUrl from '@/assets/mascot/dr-hoot.svg'
 import type { GameObstacleKind, PlayerAction } from '@/lib/gameMode'
 
 export type GameWorldObstacle = {
@@ -16,6 +17,14 @@ export type GameWorldCollectible = {
   kind: 'capsule' | 'gold'
 }
 
+export type GameWorldGate = {
+  id: number
+  lane: number
+  progress: number
+  optionIndex: number
+  optionText: string
+}
+
 type GameEvent = 'none' | 'hit' | 'dodge' | 'collect' | 'gold'
 
 type Props = {
@@ -25,9 +34,10 @@ type Props = {
   action: PlayerAction
   obstacles: GameWorldObstacle[]
   collectibles: GameWorldCollectible[]
+  gates: GameWorldGate[]
   worldIndex: number
   onSwipe: (direction: 'left' | 'right' | 'up' | 'down') => void
-  /** One-shot game event used for screen shake / Lilo reaction (reset to 'none' each render). */
+  /** One-shot game event used for screen shake / Dr. Hoot reaction (reset to 'none' each render). */
   event?: GameEvent
 }
 
@@ -82,10 +92,14 @@ function createObstacle(kind: GameObstacleKind) {
     const flash = addMesh(group, new THREE.BoxGeometry(1.85, 0.16, 0.42), warning, [0, 1.17, 0])
     ;(group as any).userData = { flash }
   } else {
-    addMesh(group, new THREE.BoxGeometry(1.6, 2.8, 1.15), white, [0, 1.4, 0])
-    addMesh(group, new THREE.BoxGeometry(1.28, 2.3, 0.04), glass, [0, 1.45, 0.6])
-    addMesh(group, new THREE.BoxGeometry(0.07, 0.18, 0.08), darkMetal, [0.5, 1.4, 0.66])
-    const flash = addMesh(group, new THREE.BoxGeometry(1.68, 2.9, 1.23), warning, [0, 1.4, 0])
+    const trainBody = addMesh(group, new THREE.BoxGeometry(2.1, 2.7, 3.8), yellow, [0, 1.35, 0])
+    addMesh(group, new THREE.BoxGeometry(2.18, 0.28, 3.92), darkMetal, [0, 2.55, 0])
+    addMesh(group, new THREE.BoxGeometry(1.72, 0.82, 0.08), glass, [-0.52, 1.72, 1.94])
+    addMesh(group, new THREE.BoxGeometry(1.72, 0.82, 0.08), glass, [0.52, 1.72, 1.94])
+    addMesh(group, new THREE.BoxGeometry(0.18, 0.18, 0.08), warning, [-0.68, 0.72, 1.98])
+    addMesh(group, new THREE.BoxGeometry(0.18, 0.18, 0.08), warning, [0.68, 0.72, 1.98])
+    trainBody.rotation.y = 0
+    const flash = addMesh(group, new THREE.BoxGeometry(2.16, 2.78, 3.88), warning, [0, 1.35, 0])
     flash.material.transparent = true
     flash.material.opacity = 0
     ;(group as any).userData = { flash }
@@ -130,6 +144,90 @@ function createCollectible(kind: GameWorldCollectible['kind']) {
     [0, 0, 0],
   )
   ;(group as any).userData = { glow, halo, kind }
+  return group
+}
+
+function createGate(optionIndex: number, optionText: string) {
+  const group = new THREE.Group()
+  const postMaterial = new THREE.MeshStandardMaterial({
+    color: 0x2a2a2a,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    metalness: 0.3,
+    roughness: 0.7,
+  })
+  const signMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    metalness: 0.1,
+    roughness: 0.5,
+  })
+  const borderMaterial = new THREE.MeshStandardMaterial({
+    color: 0x9b59b6,
+    emissive: 0x4a1a5c,
+    emissiveIntensity: 0.3,
+    metalness: 0.4,
+    roughness: 0.4,
+  })
+
+  // Create canvas texture for the answer text (dark text on white background)
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    // White background
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, 512, 256)
+    // Purple border
+    ctx.strokeStyle = '#9b59b6'
+    ctx.lineWidth = 12
+    ctx.strokeRect(12, 12, 488, 232)
+    // Dark text
+    ctx.fillStyle = '#1a1a1a'
+    ctx.font = 'bold 36px Arial'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const words = optionText.split(' ')
+    let line = ''
+    let y = 128
+    for (const word of words) {
+      const testLine = line + word + ' '
+      const metrics = ctx.measureText(testLine)
+      if (metrics.width > 420 && line !== '') {
+        ctx.fillText(line.trim(), 256, y)
+        line = word + ' '
+        y += 48
+      } else {
+        line = testLine
+      }
+    }
+    ctx.fillText(line.trim(), 256, y)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+
+  // Two dark posts
+  addMesh(group, new THREE.BoxGeometry(0.5, 6.5, 0.5), postMaterial, [-2.2, 3.25, 0])
+  addMesh(group, new THREE.BoxGeometry(0.5, 6.5, 0.5), postMaterial, [2.2, 3.25, 0])
+
+  // White signboard with texture
+  const signMaterialWithTexture = new THREE.MeshStandardMaterial({
+    map: texture,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    metalness: 0.1,
+    roughness: 0.5,
+  })
+  const sign = addMesh(group, new THREE.BoxGeometry(5.0, 2.5, 0.3), signMaterialWithTexture, [0, 5.5, 0])
+
+  // Purple border around the sign
+  addMesh(group, new THREE.BoxGeometry(5.1, 2.6, 0.35), borderMaterial, [0, 5.5, 0])
+  // Inner purple border
+  addMesh(group, new THREE.BoxGeometry(4.85, 2.35, 0.32), borderMaterial, [0, 5.5, 0])
+
+  ;(group as any).userData = { optionIndex, texture }
   return group
 }
 
@@ -193,72 +291,302 @@ function disposeObject(object: THREE.Object3D) {
   })
 }
 
-function createLilo() {
+const LILO_WORLD_PER_PX = 2.88 / 1024
+const LILO_ANCHOR_X = 512
+const LILO_ANCHOR_Y = 956
+const JUMP_DURATION_SEC = 0.68
+
+type SpritePartSpec = {
+  sx: number
+  sy: number
+  sw: number
+  sh: number
+  px: number
+  py: number
+  z: number
+  renderOrder: number
+  mask?: (x: number, y: number, alpha: number) => number
+}
+
+function buildMaskedPartTexture(
+  img: HTMLImageElement,
+  spec: SpritePartSpec,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = spec.sw
+  canvas.height = spec.sh
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.drawImage(img, spec.sx, spec.sy, spec.sw, spec.sh, 0, 0, spec.sw, spec.sh)
+    if (spec.mask) {
+      const imageData = ctx.getImageData(0, 0, spec.sw, spec.sh)
+      const data = imageData.data
+      for (let py = 0; py < spec.sh; py++) {
+        const imgY = spec.sy + py
+        for (let px = 0; px < spec.sw; px++) {
+          const idx = (py * spec.sw + px) * 4 + 3
+          if (data[idx] === 0) continue
+          data[idx] = Math.round(spec.mask(spec.sx + px, imgY, data[idx]))
+        }
+      }
+      ctx.putImageData(imageData, 0, 0)
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
+function createEyelidTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 96
+  canvas.height = 72
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 64)
+    grad.addColorStop(0, '#f3e7d3')
+    grad.addColorStop(0.75, '#e8d4b4')
+    grad.addColorStop(1, '#c89e74')
+    ctx.fillStyle = grad
+    ctx.beginPath()
+    ctx.ellipse(48, 34, 42, 30, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Gentle closed-eye lash curve
+    ctx.strokeStyle = '#3b2416'
+    ctx.lineWidth = 6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(48, 22, 34, 0.22 * Math.PI, 0.78 * Math.PI)
+    ctx.stroke()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
+function createSoftShadowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60)
+    grad.addColorStop(0, 'rgba(10, 22, 30, 0.52)')
+    grad.addColorStop(0.55, 'rgba(10, 22, 30, 0.24)')
+    grad.addColorStop(1, 'rgba(10, 22, 30, 0)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 128, 128)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.needsUpdate = true
+  return texture
+}
+
+function createLilo(onTextureCreated?: (texture: THREE.Texture) => void) {
   const root = new THREE.Group()
-  const body = new THREE.Group()
-  root.add(body)
-  const darkBrown = new THREE.MeshStandardMaterial({ color: 0x51331f, roughness: 0.62 })
-  const brown = new THREE.MeshStandardMaterial({ color: 0x895432, roughness: 0.58 })
-  const cream = new THREE.MeshStandardMaterial({ color: 0xfff0d2, roughness: 0.62 })
-  const coat = new THREE.MeshStandardMaterial({ color: 0xf6f7f1, roughness: 0.5 })
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf4a62a, roughness: 0.38 })
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffbd3d, metalness: 0.12, roughness: 0.28 })
-  const black = new THREE.MeshStandardMaterial({ color: 0x101b23, roughness: 0.2 })
-  const highlight = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const rig = new THREE.Group()
+  root.add(rig)
 
-  addMesh(body, new THREE.SphereGeometry(0.59, 26, 20), brown, [0, 1.05, 0])
-  addMesh(body, new THREE.SphereGeometry(0.48, 26, 20), cream, [0, 0.88, 0.31]).scale.set(0.84, 0.9, 0.54)
-  addMesh(body, new THREE.SphereGeometry(0.55, 22, 18), coat, [0, 0.96, -0.41]).scale.set(0.92, 1.05, 0.5)
-  addMesh(body, new THREE.TorusGeometry(0.34, 0.055, 10, 26), coat, [0, 1.48, -0.05])
-  addMesh(body, new THREE.SphereGeometry(0.69, 26, 20), darkBrown, [0, 1.86, 0.02]).scale.set(1, 0.85, 0.78)
-  addMesh(body, new THREE.ConeGeometry(0.2, 0.44, 6), darkBrown, [-0.36, 2.37, 0.01]).rotation.z = 0.38
-  addMesh(body, new THREE.ConeGeometry(0.2, 0.44, 6), darkBrown, [0.36, 2.37, 0.01]).rotation.z = -0.38
-  addMesh(body, new THREE.SphereGeometry(0.3, 18, 14), brown, [-0.55, 1.04, 0.02]).scale.set(0.48, 1.1, 0.55)
-  addMesh(body, new THREE.SphereGeometry(0.3, 18, 14), brown, [0.55, 1.04, 0.02]).scale.set(0.48, 1.1, 0.55)
-
-  const eyeMeshes: THREE.Mesh[] = []
-  for (const eyeX of [-0.25, 0.25]) {
-    const white = addMesh(body, new THREE.SphereGeometry(0.28, 22, 16), cream, [eyeX, 1.91, 0.54])
-    const iris = addMesh(body, new THREE.SphereGeometry(0.17, 20, 16), gold, [eyeX + 0.025, 1.9, 0.76])
-    const pupil = addMesh(body, new THREE.SphereGeometry(0.09, 18, 14), black, [eyeX + 0.04, 1.9, 0.88])
-    addMesh(body, new THREE.SphereGeometry(0.035, 12, 10), highlight, [eyeX + 0.015, 1.96, 0.95])
-    eyeMeshes.push(white, iris, pupil)
+  const partSpecs: Record<'head' | 'torso' | 'leftFoot' | 'rightFoot', SpritePartSpec> = {
+    head: {
+      sx: 220,
+      sy: 44,
+      sw: 584,
+      sh: 500,
+      px: 512,
+      py: 495,
+      z: 0.05,
+      renderOrder: 12,
+      // Follow the curved chin/neck feather boundary so collar & stethoscope stay on torso
+      mask: (x, y, alpha) => {
+        const dx = (x - 512) / 74
+        const chinCurve = 488 + 48 * Math.exp(-(dx * dx))
+        if (y <= chinCurve - 8) return alpha
+        if (y >= chinCurve + 6) return 0
+        return alpha * (1 - (y - (chinCurve - 8)) / 14)
+      },
+    },
+    torso: {
+      sx: 220,
+      sy: 470,
+      sw: 584,
+      sh: 420,
+      px: 512,
+      py: 760,
+      z: 0,
+      renderOrder: 11,
+      mask: (_x, y, alpha) => {
+        let a = alpha
+        if (y < 486) {
+          a *= Math.max(0, (y - 472) / 14)
+        }
+        if (y > 868) {
+          a *= Math.max(0, 1 - (y - 868) / 10)
+        }
+        return a
+      },
+    },
+    leftFoot: {
+      sx: 310,
+      sy: 855,
+      sw: 198,
+      sh: 112,
+      px: 420,
+      py: 882,
+      z: -0.04,
+      renderOrder: 10,
+      mask: (_x, y, alpha) => (y < 872 ? alpha * Math.max(0, (y - 856) / 16) : alpha),
+    },
+    rightFoot: {
+      sx: 508,
+      sy: 855,
+      sw: 202,
+      sh: 112,
+      px: 604,
+      py: 882,
+      z: -0.04,
+      renderOrder: 10,
+      mask: (_x, y, alpha) => (y < 872 ? alpha * Math.max(0, (y - 856) / 16) : alpha),
+    },
   }
 
-  const beak = addMesh(body, new THREE.ConeGeometry(0.14, 0.27, 6), orange, [0, 1.59, 0.69])
-  beak.rotation.x = Math.PI / 2
-  const headphoneBand = addMesh(body, new THREE.TorusGeometry(0.64, 0.075, 12, 36, Math.PI), darkBrown, [0, 2.01, 0.04])
-  addMesh(body, new THREE.BoxGeometry(0.2, 0.57, 0.31), darkBrown, [-0.68, 1.83, 0.04])
-  addMesh(body, new THREE.BoxGeometry(0.2, 0.57, 0.31), darkBrown, [0.68, 1.83, 0.04])
-  addMesh(body, new THREE.BoxGeometry(0.26, 0.12, 0.12), gold, [0.44, 0.88, 0.64])
+  const makePartGroup = (spec: SpritePartSpec) => {
+    const pivot = new THREE.Group()
+    pivot.position.set(
+      (spec.px - LILO_ANCHOR_X) * LILO_WORLD_PER_PX,
+      (LILO_ANCHOR_Y - spec.py) * LILO_WORLD_PER_PX,
+      spec.z,
+    )
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      alphaTest: 0.08,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+    })
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(spec.sw * LILO_WORLD_PER_PX, spec.sh * LILO_WORLD_PER_PX),
+      material,
+    )
+    mesh.position.set(
+      (spec.sx + spec.sw / 2 - spec.px) * LILO_WORLD_PER_PX,
+      (spec.py - (spec.sy + spec.sh / 2)) * LILO_WORLD_PER_PX,
+      0,
+    )
+    mesh.renderOrder = spec.renderOrder
+    pivot.add(mesh)
+    rig.add(pivot)
+    return { pivot, mesh, material, basePos: pivot.position.clone() }
+  }
 
-  const leftArm = addMesh(body, new THREE.CapsuleGeometry(0.13, 0.52, 6, 8), coat, [-0.58, 0.95, 0.02])
-  leftArm.rotation.z = 0.45
-  const rightArm = addMesh(body, new THREE.CapsuleGeometry(0.13, 0.52, 6, 8), coat, [0.58, 0.95, 0.02])
-  rightArm.rotation.z = -0.45
-  const leftLeg = addMesh(root, new THREE.CylinderGeometry(0.1, 0.13, 0.39, 12), orange, [-0.25, 0.28, 0.02])
-  const rightLeg = addMesh(root, new THREE.CylinderGeometry(0.1, 0.13, 0.39, 12), orange, [0.25, 0.28, 0.02])
-  addMesh(root, new THREE.SphereGeometry(0.2, 14, 12), orange, [-0.25, 0.1, 0.16]).scale.set(1.15, 0.48, 1.3)
-  addMesh(root, new THREE.SphereGeometry(0.2, 14, 12), orange, [0.25, 0.1, 0.16]).scale.set(1.15, 0.48, 1.3)
+  const leftFoot = makePartGroup(partSpecs.leftFoot)
+  const rightFoot = makePartGroup(partSpecs.rightFoot)
+  const torso = makePartGroup(partSpecs.torso)
+  const head = makePartGroup(partSpecs.head)
 
-  // Shadow plane beneath Lilo
-  const shadow = addMesh(
-    root,
-    new THREE.PlaneGeometry(0.7, 1.0),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }),
-    [0, 0.02, 0],
+  // Eyelid overlays positioned inside the glasses lenses for natural blinking / hit squint
+  const eyelidTexture = createEyelidTexture()
+  onTextureCreated?.(eyelidTexture)
+  const makeEyelid = (imgX: number, imgY: number) => {
+    const pivot = new THREE.Group()
+    pivot.position.set(
+      (imgX - partSpecs.head.px) * LILO_WORLD_PER_PX,
+      (partSpecs.head.py - imgY + 46) * LILO_WORLD_PER_PX,
+      0.025,
+    )
+    const mat = new THREE.MeshBasicMaterial({
+      map: eyelidTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.25), mat)
+    mesh.position.set(0, -0.125, 0)
+    mesh.renderOrder = 13
+    pivot.add(mesh)
+    pivot.scale.y = 0.001
+    head.pivot.add(pivot)
+    return { pivot, material: mat }
+  }
+  const leftEyelid = makeEyelid(405, 306)
+  const rightEyelid = makeEyelid(626, 314)
+
+  const fullCharacter = {
+    mesh: new THREE.Mesh(
+      new THREE.PlaneGeometry(2.88, 2.88),
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        alphaTest: 0.08,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+      }),
+    ),
+    material: null as unknown as THREE.MeshBasicMaterial,
+  }
+  fullCharacter.material = fullCharacter.mesh.material as THREE.MeshBasicMaterial
+  fullCharacter.mesh.position.set(0, 1.44, 0.08)
+  fullCharacter.mesh.renderOrder = 14
+  rig.add(fullCharacter.mesh)
+
+  const applySpriteImage = (img: HTMLImageElement) => {
+    head.mesh.visible = false
+    torso.mesh.visible = false
+    leftFoot.mesh.visible = false
+    rightFoot.mesh.visible = false
+    head.pivot.visible = false
+    torso.pivot.visible = false
+    leftFoot.pivot.visible = false
+    rightFoot.pivot.visible = false
+    const texture = new THREE.Texture(img)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.needsUpdate = true
+    onTextureCreated?.(texture)
+    fullCharacter.material.map = texture
+    fullCharacter.material.opacity = 1
+    fullCharacter.material.needsUpdate = true
+  }
+
+  const spriteImage = new Image()
+  spriteImage.onload = () => applySpriteImage(spriteImage)
+  spriteImage.src = rxRunnerLiloUrl
+  if (spriteImage.complete && spriteImage.naturalWidth > 0) {
+    applySpriteImage(spriteImage)
+  }
+
+  const shadowTexture = createSoftShadowTexture()
+  onTextureCreated?.(shadowTexture)
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.45, 0.85),
+    new THREE.MeshBasicMaterial({
+      map: shadowTexture,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
   )
   shadow.rotation.x = -Math.PI / 2
+  shadow.renderOrder = 2
 
   root.userData = {
-    body,
-    leftLeg,
-    rightLeg,
-    leftArm,
-    rightArm,
-    headphoneBand,
-    eyeMeshes,
+    rig,
+    fullCharacter,
+    head,
+    torso,
+    leftFoot,
+    rightFoot,
+    leftEyelid,
+    rightEyelid,
     shadow,
+    tintMaterials: [head.material, torso.material, leftFoot.material, rightFoot.material],
   }
   return root
 }
@@ -283,20 +611,21 @@ export default function GameWorld3D({
   action,
   obstacles,
   collectibles,
+  gates,
   worldIndex,
   onSwipe,
   event = 'none',
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const latestRef = useRef({ running, checkpoint, lane, action, obstacles, collectibles, worldIndex, onSwipe, event })
+  const latestRef = useRef({ running, checkpoint, lane, action, obstacles, collectibles, gates, worldIndex, onSwipe, event })
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const [sceneError, setSceneError] = useState('')
-  latestRef.current = { running, checkpoint, lane, action, obstacles, collectibles, worldIndex, onSwipe, event }
+  const prefersReducedMotion = typeof window !== 'undefined'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  latestRef.current = { running, checkpoint, lane, action, obstacles, collectibles, gates, worldIndex, onSwipe, event }
 
   // Internal animation state
-  const blinkRef = useRef(0) // time until next blink
   const leanRef = useRef(0) // target lean angle
-  const prevLaneRef = useRef(lane)
   const shakeRef = useRef(0) // frames of shake remaining
   const prevEventRef = useRef<GameEvent>('none')
   const streakMeshes: THREE.Group[] = []
@@ -326,9 +655,9 @@ export default function GameWorld3D({
     const backgroundColor = new THREE.Color(world.sky)
     scene.background = backgroundColor
     scene.fog = new THREE.Fog(world.fog, world.fogNear, world.fogFar)
-    const camera = new THREE.PerspectiveCamera(58, host.clientWidth / host.clientHeight, 0.1, 150)
-    camera.position.set(0, 4.25, 8.5)
-    camera.lookAt(0, 1.3, -13)
+    const camera = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 150)
+    camera.position.set(0, 5.1, 9.2)
+    camera.lookAt(0, 1.45, -14)
 
     scene.add(new THREE.HemisphereLight(0xc9edff, 0x587958, 2.5))
     const keyLight = new THREE.DirectionalLight(0xfff4d8, 3.2)
@@ -396,6 +725,33 @@ export default function GameWorld3D({
       }
     }
 
+    // Subway-style three-track runway
+    const railMaterial = new THREE.MeshStandardMaterial({
+      color: 0x6f7f88,
+      metalness: 0.75,
+      roughness: 0.28,
+    })
+    const sleeperMaterial = new THREE.MeshStandardMaterial({
+      color: 0x8a6548,
+      roughness: 0.9,
+    })
+    const trackSleepers: THREE.Mesh[] = []
+    for (const laneX of LANE_POSITIONS) {
+      addMesh(scene, new THREE.BoxGeometry(0.11, 0.07, 145), railMaterial, [laneX - 0.72, -0.01, -53])
+      addMesh(scene, new THREE.BoxGeometry(0.11, 0.07, 145), railMaterial, [laneX + 0.72, -0.01, -53])
+    }
+    for (let index = 0; index < 34; index++) {
+      const z = 10 - index * 4.8
+      for (const laneX of LANE_POSITIONS) {
+        trackSleepers.push(addMesh(
+          scene,
+          new THREE.BoxGeometry(1.7, 0.08, 0.28),
+          sleeperMaterial,
+          [laneX, -0.02, z],
+        ))
+      }
+    }
+
     // Speed streaks (motion lines) — only visible while running
     for (let i = 0; i < STREAK_COUNT; i++) {
       const streak = createStreak()
@@ -409,10 +765,65 @@ export default function GameWorld3D({
       streakMeshes.push(streak)
     }
 
-    const player = createLilo()
-    player.position.set(0, 0.08, 1.6)
-    player.rotation.y = Math.PI
+    const createdTextures: THREE.Texture[] = []
+    const player = createLilo((tex) => createdTextures.push(tex))
+    player.position.set(0, -0.08, 1.6)
     scene.add(player)
+    const shadowMesh = (player.userData as { shadow: THREE.Mesh }).shadow
+    shadowMesh.position.set(0, -0.06, 1.55)
+    scene.add(shadowMesh)
+
+    // Lightweight particle pool for footstep dust, jump burst, slide trail, and sparkles
+    type DustParticle = {
+      mesh: THREE.Mesh
+      material: THREE.MeshBasicMaterial
+      vx: number
+      vy: number
+      vz: number
+      life: number
+      maxLife: number
+      startScale: number
+    }
+    const dustGeometry = new THREE.SphereGeometry(0.11, 8, 8)
+    const dustPool: DustParticle[] = Array.from({ length: 22 }, () => {
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xf5efe2,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+      const mesh = new THREE.Mesh(dustGeometry, material)
+      mesh.visible = false
+      mesh.renderOrder = 5
+      scene.add(mesh)
+      return { mesh, material, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.35, startScale: 1 }
+    })
+    let nextDustIndex = 0
+    const spawnDust = (
+      x: number,
+      y: number,
+      z: number,
+      vx: number,
+      vy: number,
+      vz: number,
+      startScale = 0.85,
+      colorHex = 0xf5efe2,
+      maxLife = 0.34,
+    ) => {
+      const p = dustPool[nextDustIndex]
+      nextDustIndex = (nextDustIndex + 1) % dustPool.length
+      p.mesh.position.set(x, y, z)
+      p.mesh.scale.setScalar(startScale)
+      p.mesh.visible = true
+      p.material.color.setHex(colorHex)
+      p.material.opacity = 0.55
+      p.vx = vx
+      p.vy = vy
+      p.vz = vz
+      p.life = maxLife
+      p.maxLife = maxLife
+      p.startScale = startScale
+    }
 
     const sideScenery: Array<{ group: THREE.Group; wrapLength: number }> = []
     const leafColors = [0x4c9850, 0x5ca957, 0x6cae5b]
@@ -464,6 +875,7 @@ export default function GameWorld3D({
 
     const obstacleMeshes = new Map<number, { kind: GameObstacleKind; mesh: THREE.Group }>()
     const collectibleMeshes = new Map<number, { kind: GameWorldCollectible['kind']; mesh: THREE.Group }>()
+    const gateMeshes = new Map<number, { optionIndex: number; optionText: string; mesh: THREE.Group }>()
     const resize = () => {
       if (!host.clientWidth || !host.clientHeight) return
       camera.aspect = host.clientWidth / host.clientHeight
@@ -503,12 +915,14 @@ export default function GameWorld3D({
       let shakeY = 0
       if (shakeFrames > 0) {
         shakeRef.current = shakeFrames - 1
-        const shakeAmount = 0.14 * (shakeFrames / SHAKE_DURATION_FRAMES)
-        shakeX = (Math.random() - 0.5) * shakeAmount
-        shakeY = (Math.random() - 0.5) * shakeAmount
+        if (!prefersReducedMotion) {
+          const shakeAmount = 0.14 * (shakeFrames / SHAKE_DURATION_FRAMES)
+          shakeX = (Math.random() - 0.5) * shakeAmount
+          shakeY = (Math.random() - 0.5) * shakeAmount
+        }
       }
-      camera.position.set(shakeX, 4.25 + shakeY, 8.5)
-      camera.lookAt(shakeX, 1.3, -13)
+      camera.position.set(shakeX, 5.1 + shakeY, 9.2)
+      camera.lookAt(shakeX, 1.45, -14)
 
       // Detect new event for one-shot reactions
       if (current.event !== prevEventRef.current && current.event !== 'none') {
@@ -526,6 +940,10 @@ export default function GameWorld3D({
         for (const marking of roadMarkings) {
           marking.position.z += delta * 22
           if (marking.position.z > 10) marking.position.z -= 140
+        }
+        for (const sleeper of trackSleepers) {
+          sleeper.position.z += delta * 22
+          if (sleeper.position.z > 10) sleeper.position.z -= 163
         }
         for (const scenery of sideScenery) {
           scenery.group.position.z += delta * 22
@@ -558,16 +976,18 @@ export default function GameWorld3D({
         gateRing.material.opacity = 0
       }
 
-      // ---- Player (Lilo) animation ----
+      // ---- Player (Dr. Hoot) animation ----
       const playerData = player.userData as {
-        body: THREE.Group
-        leftLeg: THREE.Mesh
-        rightLeg: THREE.Mesh
-        leftArm: THREE.Mesh
-        rightArm: THREE.Mesh
-        headphoneBand: THREE.Mesh
-        eyeMeshes: THREE.Mesh[]
+        rig: THREE.Group
+        fullCharacter: { mesh: THREE.Mesh; material: THREE.MeshBasicMaterial }
+        head: { pivot: THREE.Group; mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; basePos: THREE.Vector3 }
+        torso: { pivot: THREE.Group; mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; basePos: THREE.Vector3 }
+        leftFoot: { pivot: THREE.Group; mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; basePos: THREE.Vector3 }
+        rightFoot: { pivot: THREE.Group; mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; basePos: THREE.Vector3 }
+        leftEyelid: { pivot: THREE.Group; material: THREE.MeshBasicMaterial }
+        rightEyelid: { pivot: THREE.Group; material: THREE.MeshBasicMaterial }
         shadow: THREE.Mesh
+        tintMaterials: THREE.MeshBasicMaterial[]
       }
       const targetX = LANE_POSITIONS[current.lane]
       player.position.x += (targetX - player.position.x) * Math.min(1, delta * 12)
@@ -577,7 +997,6 @@ export default function GameWorld3D({
       const targetLean = clamp(laneDelta * 0.1, -0.2, 0.2)
       leanRef.current += (targetLean - leanRef.current) * Math.min(1, delta * 8)
       player.rotation.z = leanRef.current
-      player.rotation.y = Math.PI + leanRef.current * 0.25
 
       const isJumping = current.action === 'jump'
       const isSliding = current.action === 'slide'
@@ -585,46 +1004,79 @@ export default function GameWorld3D({
       player.position.y += (jumpHeight - player.position.y) * Math.min(1, delta * 11)
 
       // Idle vertical bounce when running
-      const idleBounce = isJumping || isSliding ? 0 : Math.sin(time * 0.014) * 0.045
-      playerData.body.position.y = isSliding ? 0.08 : idleBounce
+      const idleBounce = prefersReducedMotion || isJumping || isSliding
+        ? 0
+        : Math.sin(time * 0.014) * 0.045
+      playerData.rig.position.y = isSliding ? 0.08 : idleBounce
 
       // Squash & stretch on jump / land
       if (isJumping) {
-        playerData.body.scale.y += ((1.18) - playerData.body.scale.y) * Math.min(1, delta * 10)
-        playerData.body.scale.x += ((0.92) - playerData.body.scale.x) * Math.min(1, delta * 10)
+        playerData.rig.scale.y += (1.18 - playerData.rig.scale.y) * Math.min(1, delta * 10)
+        playerData.rig.scale.x += (0.92 - playerData.rig.scale.x) * Math.min(1, delta * 10)
+        playerData.fullCharacter.mesh.rotation.z = leanRef.current * 0.35
       } else if (isSliding) {
-        playerData.body.scale.y += ((0.6) - playerData.body.scale.y) * Math.min(1, delta * 10)
-        playerData.body.scale.x += ((1.18) - playerData.body.scale.x) * Math.min(1, delta * 10)
+        playerData.rig.scale.y += (0.6 - playerData.rig.scale.y) * Math.min(1, delta * 10)
+        playerData.rig.scale.x += (1.18 - playerData.rig.scale.x) * Math.min(1, delta * 10)
+        playerData.fullCharacter.mesh.rotation.z = leanRef.current * 0.35
       } else {
-        playerData.body.scale.y += ((1) - playerData.body.scale.y) * Math.min(1, delta * 10)
-        playerData.body.scale.x += ((1) - playerData.body.scale.x) * Math.min(1, delta * 10)
+        playerData.rig.scale.y += (1 - playerData.rig.scale.y) * Math.min(1, delta * 10)
+        playerData.rig.scale.x += (1 - playerData.rig.scale.x) * Math.min(1, delta * 10)
+        playerData.fullCharacter.mesh.rotation.z += (leanRef.current * 0.35 - playerData.fullCharacter.mesh.rotation.z) * Math.min(1, delta * 10)
       }
 
-      // Run cycle
+      // Run cycle: animate feet for a walk/run cycle
       const runCycle = time * 0.013
       const runAmount = isRunning(current.action) ? 1 : 0
-      playerData.leftLeg.rotation.x = Math.sin(runCycle) * (runAmount * 0.52)
-      playerData.rightLeg.rotation.x = -Math.sin(runCycle) * (runAmount * 0.52)
-      playerData.leftArm.rotation.z = 0.45 + Math.sin(runCycle) * (runAmount * 0.18)
-      playerData.rightArm.rotation.z = -0.45 - Math.sin(runCycle) * (runAmount * 0.18)
+      const footSwing = Math.sin(runCycle) * (runAmount * 0.12)
+      playerData.leftFoot.pivot.position.y = playerData.leftFoot.basePos.y + Math.max(0, footSwing) * 0.3
+      playerData.leftFoot.pivot.position.z = playerData.leftFoot.basePos.z + footSwing * 0.6
+      playerData.rightFoot.pivot.position.y = playerData.rightFoot.basePos.y + Math.max(0, -footSwing) * 0.3
+      playerData.rightFoot.pivot.position.z = playerData.rightFoot.basePos.z - footSwing * 0.6
 
-      // Blink: close eyes briefly every ~3 seconds when not jumping/hit
+      // Subtle head bob while running
+      playerData.head.pivot.position.y = playerData.head.basePos.y + Math.abs(Math.sin(runCycle * 2)) * (runAmount * 0.025)
+
+      // Blink: show eyelids briefly every ~3 seconds and squint on hit
       blinkTimer -= delta
-      const blink = current.action === 'jump' || current.action === 'slide' ? 0 : Math.max(0, 1 - (blinkTimer % 0.15) / 0.15)
-      const blinkScale = shakeRef.current > 0 ? 0 : (blinkTimer > 0 ? 1 : 0.02)
+      // scale.y → 1 = eyelid visible (eye closed), 0.001 = eyelid hidden (eye open)
+      const eyelidScale = shakeRef.current > 0 ? 1 : (blinkTimer > 0 ? 0.001 : 1)
       if (blinkTimer <= 0) blinkTimer = 3.2 + Math.random() * 2.2
-      for (const eye of playerData.eyeMeshes) {
-        eye.scale.y = blinkScale
+      playerData.leftEyelid.pivot.scale.y = eyelidScale
+      playerData.rightEyelid.pivot.scale.y = eyelidScale
+      playerData.leftEyelid.material.opacity = eyelidScale > 0.5 ? 0.92 : 0
+      playerData.rightEyelid.material.opacity = eyelidScale > 0.5 ? 0.92 : 0
+
+      // Hit flash tint: briefly tint Dr. Hoot red when shaking from a hit
+      const hitTint = shakeRef.current > 0 ? 0.5 + Math.sin(time * 0.025) * 0.5 : 0
+      if (prefersReducedMotion) {
+        playerData.fullCharacter.material.color.setHex(shakeRef.current > 0 ? 0xffe0e0 : 0xffffff)
+        playerData.fullCharacter.material.opacity = shakeRef.current > 0 ? 0.82 : 1
+      } else {
+        playerData.fullCharacter.material.color.setRGB(
+          1,
+          hitTint > 0 ? 1 - hitTint * 0.4 : 1,
+          hitTint > 0 ? 1 - hitTint * 0.4 : 1,
+        )
+        playerData.fullCharacter.material.opacity = shakeRef.current > 0
+          ? 0.82
+          : 1
+      }
+      for (const mat of playerData.tintMaterials) {
+        if (hitTint > 0) {
+          mat.color.setRGB(1, 1 - hitTint * 0.4, 1 - hitTint * 0.4)
+        } else {
+          mat.color.setRGB(1, 1, 1)
+        }
       }
 
       // Shadow scales with height (jump = smaller/fainter)
       const height = player.position.y
       const shadowScale = Math.max(0.4, 1 - height * 0.6)
-      const shadowOpacity = Math.max(0.05, 0.22 * shadowScale)
-      playerData.shadow.scale.setScalar(shadowScale)
-      ;(playerData.shadow.material as THREE.MeshBasicMaterial).opacity = shadowOpacity
-      playerData.shadow.position.x = player.position.x
-      playerData.shadow.position.z = player.position.z - 0.6
+      const shadowOpacity = Math.max(0.05, 0.72 * shadowScale)
+      shadowMesh.scale.setScalar(shadowScale)
+      ;(shadowMesh.material as THREE.MeshBasicMaterial).opacity = shadowOpacity
+      shadowMesh.position.x = player.position.x
+      shadowMesh.position.z = player.position.z - 0.6
 
       const activeIds = new Set<number>()
       for (const obstacle of current.obstacles) {
@@ -713,6 +1165,48 @@ export default function GameWorld3D({
           scene.remove(entry.mesh)
           disposeObject(entry.mesh)
           collectibleMeshes.delete(id)
+        }
+      }
+
+      const activeGateIds = new Set<number>()
+      for (const gate of current.gates) {
+        activeGateIds.add(gate.id)
+        let entry = gateMeshes.get(gate.id)
+        if (!entry || entry.optionIndex !== gate.optionIndex || entry.optionText !== gate.optionText) {
+          if (entry) {
+            scene.remove(entry.mesh)
+            disposeObject(entry.mesh)
+            const texture = (entry.mesh as any).userData?.texture
+            if (texture) texture.dispose()
+          }
+          const mesh = createGate(gate.optionIndex, gate.optionText)
+          scene.add(mesh)
+          entry = { optionIndex: gate.optionIndex, optionText: gate.optionText, mesh }
+          gateMeshes.set(gate.id, entry)
+        }
+        entry.mesh.position.set(
+          LANE_POSITIONS[gate.lane],
+          0,
+          -32 + gate.progress * 0.42,
+        )
+        const scale = Math.max(0.48, Math.min(1.3, 0.6 + gate.progress / 150))
+        entry.mesh.scale.setScalar(scale)
+
+        // Gate glow pulse
+        const glowRing = (entry.mesh as any).userData?.glowRing
+        if (glowRing) {
+          const pulse = 0.3 + Math.sin(time * 0.008 + gate.id) * 0.25
+          glowRing.material.opacity = pulse
+          glowRing.scale.setScalar(0.9 + pulse * 0.2)
+        }
+      }
+      for (const [id, entry] of gateMeshes) {
+        if (!activeGateIds.has(id)) {
+          scene.remove(entry.mesh)
+          disposeObject(entry.mesh)
+          const texture = (entry.mesh as any).userData?.texture
+          if (texture) texture.dispose()
+          gateMeshes.delete(id)
         }
       }
 

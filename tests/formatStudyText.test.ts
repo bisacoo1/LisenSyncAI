@@ -34,6 +34,8 @@ describe('formatStudyText', () => {
     expect(markup).toContain('<strong>Bold</strong>')
     expect(markup).toContain('<table>')
     expect(markup).toContain('Formula: Cmax')
+    expect(markup).not.toContain('###')
+    expect(markup).not.toContain('**')
     expect(markup).not.toContain('$')
   })
 })

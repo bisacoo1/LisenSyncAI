@@ -47,6 +47,7 @@ create table if not exists public.review_materials (
   title text not null,
   board_program text not null,
   subject text not null,
+  study_track text not null default 'board' check (study_track in ('course', 'board')),
   subject_folder_id uuid,
   source_filename text,
   file_uri text,
@@ -67,19 +68,20 @@ create table if not exists public.flashcards (
   material_id uuid references public.review_materials(id) on delete set null,
   board_program text not null,
   subject text not null,
+  study_track text not null default 'board' check (study_track in ('course', 'board')),
   front text not null,
   back text not null,
   created_at timestamptz default now()
 );
 
--- Custom subjects for students still taking the course (course track).
--- Subjects are created from the names users give their uploaded reviewers.
+-- Subject folders are scoped to the learner's active study track.
 create table if not exists public.user_subjects (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
+  study_track text not null default 'board' check (study_track in ('course', 'board')),
   created_at timestamptz default now(),
-  unique (user_id, name)
+  unique (user_id, name, study_track)
 );
 
 alter table public.review_materials
@@ -102,6 +104,7 @@ create index if not exists idx_review_materials_subject_folder
   on public.review_materials(user_id, subject_folder_id);
 
 create index if not exists idx_user_subjects_user on public.user_subjects(user_id);
+create index if not exists idx_user_subjects_user_track on public.user_subjects(user_id, study_track);
 
 alter table public.user_subjects enable row level security;
 
@@ -119,6 +122,7 @@ create table if not exists public.practice_items (
   material_id uuid references public.review_materials(id) on delete set null,
   board_program text not null,
   subject text not null,
+  study_track text not null default 'board' check (study_track in ('course', 'board')),
   type text not null check (type in ('mcq', 'diagnosis', 'sequence', 'flashcard_drill')),
   question jsonb not null,
   answer jsonb not null,
@@ -133,7 +137,7 @@ alter table public.practice_items
 
 alter table public.practice_items
   add constraint practice_items_type_check
-  check (type in ('mcq', 'diagnosis', 'sequence', 'flashcard_drill', 'enumeration', 'identification'));
+  check (type in ('mcq', 'diagnosis', 'sequence', 'flashcard_drill', 'enumeration', 'identification', 'calculation'));
 
 alter table public.practice_items
   add column if not exists hint text;
@@ -175,6 +179,7 @@ create table if not exists public.attempts (
   practice_item_id uuid references public.practice_items(id) on delete cascade,
   board_program text not null,
   subject text not null,
+  study_track text not null default 'board' check (study_track in ('course', 'board')),
   type text not null,
   user_response jsonb,
   is_correct boolean not null,
@@ -506,9 +511,9 @@ begin
   end if;
 
   insert into public.attempts (
-    user_id, practice_item_id, board_program, subject, type, user_response, is_correct
+    user_id, practice_item_id, board_program, subject, study_track, type, user_response, is_correct
   ) values (
-    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.type, p_response, v_correct
+    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.study_track, v_item.type, p_response, v_correct
   );
   return query
   select v_correct, progress.previous_level, progress.level
@@ -694,10 +699,10 @@ begin
     set user_response = v_response, is_correct = v_correct
     where i.id = v_item.id;
     insert into public.attempts (
-      user_id, practice_item_id, board_program, subject, type, user_response, is_correct
+      user_id, practice_item_id, board_program, subject, study_track, type, user_response, is_correct
     ) values (
       v_user_id, v_item.practice_item_id, v_exam.board_program, v_item.subject,
-      v_item.type, v_response, v_correct
+      v_item.study_track, v_item.type, v_response, v_correct
     );
     if v_correct then v_correct_count := v_correct_count + 1; end if;
   end loop;
@@ -736,6 +741,11 @@ begin
   if not exists (
     select 1 from public.user_subjects s
     where s.id = p_folder_id and s.user_id = v_user_id
+      and s.study_track = (
+        select m.study_track
+        from public.review_materials m
+        where m.id = p_material_id and m.user_id = v_user_id
+      )
   ) then raise exception 'Subject folder not found.'; end if;
 
   update public.review_materials m
@@ -767,12 +777,15 @@ begin
 end;
 $$;
 
+drop function if exists public.update_review_practice_item(uuid, uuid, jsonb, jsonb, text);
+
 create or replace function public.update_review_practice_item(
   p_item_id uuid,
   p_material_id uuid,
   p_question jsonb,
   p_answer jsonb,
-  p_hint text
+  p_hint text,
+  p_rationale text default null
 )
 returns void
 language plpgsql
@@ -788,6 +801,7 @@ begin
   update public.practice_items
   set question = p_question,
       answer = p_answer,
+      rationale = case when p_rationale is null then rationale else nullif(trim(p_rationale), '') end,
       hint = nullif(trim(p_hint), '')
   where id = p_item_id
     and material_id = p_material_id
@@ -837,12 +851,13 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_folder_name text;
+  v_study_track text;
   v_material_ids uuid[];
   v_file_uris text[];
 begin
   if v_user_id is null then raise exception 'Authentication is required.'; end if;
 
-  select name into v_folder_name
+  select name, study_track into v_folder_name, v_study_track
   from public.user_subjects
   where id = p_folder_id and user_id = v_user_id
   for update;
@@ -854,6 +869,7 @@ begin
   into v_material_ids, v_file_uris
   from public.review_materials m
   where m.user_id = v_user_id
+    and m.study_track = v_study_track
     and (m.subject_folder_id = p_folder_id or (m.subject_folder_id is null and m.subject = v_folder_name));
 
   delete from public.flashcards
@@ -890,8 +906,8 @@ revoke all on function public.move_review_material_to_folder(uuid, uuid) from PU
 grant execute on function public.move_review_material_to_folder(uuid, uuid) to authenticated;
 revoke all on function public.rename_review_material(uuid, text) from PUBLIC, anon, authenticated;
 grant execute on function public.rename_review_material(uuid, text) to authenticated;
-revoke all on function public.update_review_practice_item(uuid, uuid, jsonb, jsonb, text) from PUBLIC, anon, authenticated;
-grant execute on function public.update_review_practice_item(uuid, uuid, jsonb, jsonb, text) to authenticated;
+revoke all on function public.update_review_practice_item(uuid, uuid, jsonb, jsonb, text, text) from PUBLIC, anon, authenticated;
+grant execute on function public.update_review_practice_item(uuid, uuid, jsonb, jsonb, text, text) to authenticated;
 revoke all on function public.delete_review_material(uuid) from PUBLIC, anon, authenticated;
 grant execute on function public.delete_review_material(uuid) to authenticated;
 revoke all on function public.delete_subject_folder_contents(uuid) from PUBLIC, anon, authenticated;
@@ -941,6 +957,10 @@ create index if not exists leaderboard_points_created_user_idx
 alter table public.practice_sessions enable row level security;
 alter table public.leaderboard_points enable row level security;
 revoke all on public.practice_sessions, public.leaderboard_points from PUBLIC, anon, authenticated;
+drop policy if exists practice_sessions_select_own on public.practice_sessions;
+create policy practice_sessions_select_own on public.practice_sessions
+  for select using (auth.uid() = user_id);
+grant select on public.practice_sessions to authenticated;
 revoke insert, update, delete on public.attempts from PUBLIC, anon, authenticated;
 grant select on public.attempts to authenticated;
 
@@ -977,7 +997,7 @@ begin
   if v_total <> cardinality(p_practice_item_ids)
     or v_type_count <> 1
     or v_subject_count <> 1
-    or v_type not in ('mcq', 'identification', 'enumeration') then
+    or v_type not in ('mcq', 'identification', 'enumeration', 'calculation') then
     raise exception 'Practice session must contain your questions from one eligible study mode and subject.';
   end if;
 
@@ -1084,7 +1104,7 @@ begin
   if not found then raise exception 'Practice item not found.'; end if;
 
   if p_session_id is not null then
-    if v_item.type not in ('mcq', 'identification', 'enumeration') then
+    if v_item.type not in ('mcq', 'identification', 'enumeration', 'calculation') then
       raise exception 'Practice session is invalid or already complete.';
     end if;
     perform 1 from public.practice_sessions s
@@ -1146,17 +1166,25 @@ begin
       and v_matched_count = v_expected_count
       and v_input_count = v_expected_count
       and v_distinct_input_count = v_expected_count;
+  elsif v_item.type = 'calculation' then
+    if jsonb_typeof(p_response) = 'object'
+      and coalesce(p_response->>'value', '') ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)$'
+      and coalesce(v_item.answer->>'value', '') ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)$'
+      and coalesce(v_item.answer->>'precision', '') ~ '^[0-6]$' then
+      v_correct := round((p_response->>'value')::numeric, (v_item.answer->>'precision')::integer)
+        = round((v_item.answer->>'value')::numeric, (v_item.answer->>'precision')::integer);
+    end if;
   else
     raise exception 'This practice item type cannot record an answer.';
   end if;
 
   insert into public.attempts (
-    user_id, practice_item_id, board_program, subject, type, user_response, is_correct, session_id
+    user_id, practice_item_id, board_program, subject, study_track, type, user_response, is_correct, session_id
   ) values (
-    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.type, p_response, v_correct, p_session_id
+    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.study_track, v_item.type, p_response, v_correct, p_session_id
   ) returning id into v_attempt_id;
 
-  if v_correct and v_item.type in ('mcq', 'identification', 'enumeration') then
+  if v_correct and v_item.type in ('mcq', 'identification', 'enumeration', 'calculation') then
     insert into public.leaderboard_points(user_id, points, source, attempt_id)
     values (v_user_id, 10, 'correct_answer', v_attempt_id)
     on conflict (attempt_id) where attempt_id is not null do nothing;
@@ -1193,9 +1221,9 @@ begin
 
   v_correct := p_selected is not null and p_selected::text = v_item.answer->>'correctIndex';
   insert into public.attempts(
-    user_id, practice_item_id, board_program, subject, type, user_response, is_correct
+    user_id, practice_item_id, board_program, subject, study_track, type, user_response, is_correct
   ) values (
-    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.type,
+    v_user_id, v_item.id, v_item.board_program, v_item.subject, v_item.study_track, v_item.type,
     jsonb_build_object('selected', p_selected), v_correct
   ) returning id into v_attempt_id;
 
@@ -1336,10 +1364,10 @@ begin
     set user_response = v_response, is_correct = v_correct
     where i.id = v_item.id;
     insert into public.attempts (
-      user_id, practice_item_id, board_program, subject, type, user_response, is_correct
+      user_id, practice_item_id, board_program, subject, study_track, type, user_response, is_correct
     ) values (
       v_user_id, v_item.practice_item_id, v_exam.board_program, v_item.subject,
-      v_item.type, v_response, v_correct
+      v_item.study_track, v_item.type, v_response, v_correct
     ) returning id into v_attempt_id;
 
     if v_correct then
@@ -1467,6 +1495,44 @@ create unique index if not exists friendships_unique_pair_idx
 create index if not exists friendships_requester_status_idx on public.friendships(requester_id, status);
 create index if not exists friendships_addressee_status_idx on public.friendships(addressee_id, status);
 
+create or replace function public.can_view_profile_avatar(p_profile_id text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id::text = p_profile_id
+      and (
+        p.id = auth.uid()
+        or exists (
+          select 1
+          from public.friendships f
+          where (f.requester_id = auth.uid() and f.addressee_id = p.id)
+            or (f.requester_id = p.id and f.addressee_id = auth.uid())
+        )
+      )
+  );
+$$;
+
+revoke all on function public.can_view_profile_avatar(text) from public, anon, authenticated;
+grant execute on function public.can_view_profile_avatar(text) to authenticated;
+
+drop policy if exists profile_avatars_select_connections on storage.objects;
+create policy profile_avatars_select_connections on storage.objects
+  for select using (
+    bucket_id = 'profile-avatars'
+    and public.can_view_profile_avatar((storage.foldername(name))[1])
+  );
+
+create table if not exists public.friend_presence (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  last_seen_at timestamptz not null default now()
+);
+
 create table if not exists public.reviewer_shares (
   id uuid primary key default gen_random_uuid(),
   sender_id uuid not null references public.profiles(id) on delete cascade,
@@ -1480,7 +1546,52 @@ create table if not exists public.reviewer_shares (
 
 alter table public.friendships enable row level security;
 alter table public.reviewer_shares enable row level security;
-revoke all on public.friendships, public.reviewer_shares from PUBLIC, anon, authenticated;
+alter table public.friend_presence enable row level security;
+revoke all on public.friendships, public.reviewer_shares, public.friend_presence from PUBLIC, anon, authenticated;
+drop policy if exists reviewer_shares_select_own on public.reviewer_shares;
+create policy reviewer_shares_select_own on public.reviewer_shares
+  for select using (auth.uid() = sender_id);
+grant select on public.reviewer_shares to authenticated;
+
+create or replace function public.initialize_shared_flashcard_schedule()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  update public.flashcards c
+  set ease_factor = 2.5,
+      interval_minutes = 0,
+      repetitions = 0,
+      next_review_at = now() + interval '1 day',
+      last_reviewed_at = null,
+      last_quality = null
+  where c.user_id = new.recipient_id
+    and c.material_id = new.recipient_material_id;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.initialize_shared_flashcard_schedule() from PUBLIC, anon, authenticated;
+
+drop trigger if exists reviewer_shares_initialize_flashcard_schedule on public.reviewer_shares;
+create trigger reviewer_shares_initialize_flashcard_schedule
+after insert on public.reviewer_shares
+for each row execute function public.initialize_shared_flashcard_schedule();
+
+update public.flashcards c
+set ease_factor = 2.5,
+    interval_minutes = 0,
+    repetitions = 0,
+    next_review_at = greatest(s.created_at + interval '1 day', now() + interval '1 day'),
+    last_reviewed_at = null,
+    last_quality = null
+from public.reviewer_shares s
+where c.user_id = s.recipient_id
+  and c.material_id = s.recipient_material_id
+  and c.last_reviewed_at is null;
 
 create or replace function public.get_public_learner_profile(p_learner_id uuid)
 returns table(
@@ -1615,7 +1726,28 @@ begin
 end;
 $$;
 
-create or replace function public.get_friend_connections()
+create or replace function public.touch_my_presence()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+
+  insert into public.friend_presence(user_id, last_seen_at)
+  values (v_user_id, now())
+  on conflict (user_id) do update set last_seen_at = excluded.last_seen_at;
+end;
+$$;
+
+revoke all on function public.touch_my_presence() from PUBLIC, anon, authenticated;
+grant execute on function public.touch_my_presence() to authenticated;
+
+drop function if exists public.get_friend_connections();
+create function public.get_friend_connections()
 returns table(
   friendship_id uuid,
   user_id uuid,
@@ -1625,7 +1757,8 @@ returns table(
   avatar_border text,
   level integer,
   status text,
-  direction text
+  direction text,
+  is_online boolean
 )
 language plpgsql
 security definer
@@ -1645,10 +1778,15 @@ begin
     case when f.status = 'accepted' then 'friend'
       when f.requester_id = v_user_id then 'outgoing'
       else 'incoming'
+    end,
+    case when f.status = 'accepted'
+      then coalesce(pr.last_seen_at >= now() - interval '90 seconds', false)
+      else false
     end
   from public.friendships f
   join public.profiles p
     on p.id = case when f.requester_id = v_user_id then f.addressee_id else f.requester_id end
+  left join public.friend_presence pr on pr.user_id = p.id
   where f.requester_id = v_user_id or f.addressee_id = v_user_id
   order by case when f.status = 'pending' and f.addressee_id = v_user_id then 0
     when f.status = 'pending' then 1 else 2 end,
@@ -1721,6 +1859,103 @@ begin
 end;
 $$;
 
+create table if not exists public.friend_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  check (sender_id <> recipient_id)
+);
+
+create index if not exists friend_messages_sender_recipient_created_idx
+  on public.friend_messages(sender_id, recipient_id, created_at desc);
+create index if not exists friend_messages_recipient_sender_created_idx
+  on public.friend_messages(recipient_id, sender_id, created_at desc);
+
+alter table public.friend_messages enable row level security;
+revoke all on public.friend_messages from PUBLIC, anon, authenticated;
+
+create or replace function public.get_friend_messages(p_friend_id uuid)
+returns table(
+  message_id uuid,
+  sender_id uuid,
+  body text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+  if p_friend_id is null or p_friend_id = v_user_id then raise exception 'Choose a friend to message.'; end if;
+  if not exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = v_user_id and f.addressee_id = p_friend_id)
+        or (f.requester_id = p_friend_id and f.addressee_id = v_user_id))
+  ) then
+    raise exception 'Messaging is available only between accepted friends.';
+  end if;
+
+  return query
+  select recent.id, recent.sender_id, recent.body, recent.created_at
+  from (
+    select m.id, m.sender_id, m.body, m.created_at
+    from public.friend_messages m
+    where (m.sender_id = v_user_id and m.recipient_id = p_friend_id)
+      or (m.sender_id = p_friend_id and m.recipient_id = v_user_id)
+    order by m.created_at desc, m.id desc
+    limit 100
+  ) recent
+  order by recent.created_at, recent.id;
+end;
+$$;
+
+create or replace function public.send_friend_message(p_friend_id uuid, p_message text)
+returns table(
+  message_id uuid,
+  sender_id uuid,
+  body text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_body text := btrim(coalesce(p_message, ''));
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+  if p_friend_id is null or p_friend_id = v_user_id then raise exception 'Choose a friend to message.'; end if;
+  if char_length(v_body) = 0 then raise exception 'Message cannot be empty.'; end if;
+  if char_length(v_body) > 2000 then raise exception 'Message must be 2000 characters or fewer.'; end if;
+  if not exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = v_user_id and f.addressee_id = p_friend_id)
+        or (f.requester_id = p_friend_id and f.addressee_id = v_user_id))
+  ) then
+    raise exception 'Messaging is available only between accepted friends.';
+  end if;
+
+  return query
+  insert into public.friend_messages as inserted_message(sender_id, recipient_id, body)
+  values (v_user_id, p_friend_id, v_body)
+  returning inserted_message.id, inserted_message.sender_id, inserted_message.body, inserted_message.created_at;
+end;
+$$;
+
+revoke all on function public.get_friend_messages(uuid) from PUBLIC, anon, authenticated;
+grant execute on function public.get_friend_messages(uuid) to authenticated;
+revoke all on function public.send_friend_message(uuid, text) from PUBLIC, anon, authenticated;
+grant execute on function public.send_friend_message(uuid, text) to authenticated;
+
 create or replace function public.share_reviewer_with_friend(p_material_id uuid, p_friend_id uuid)
 returns uuid
 language plpgsql
@@ -1771,29 +2006,29 @@ begin
   where s.id = v_source.subject_folder_id and s.user_id = v_user_id;
   v_folder_name := coalesce(v_folder_name, v_source.subject);
 
-  insert into public.user_subjects(user_id, name)
-  values (p_friend_id, v_folder_name)
-  on conflict (user_id, name) do update set name = excluded.name
+  insert into public.user_subjects(user_id, name, study_track)
+  values (p_friend_id, v_folder_name, v_source.study_track)
+  on conflict (user_id, name, study_track) do update set name = excluded.name
   returning id into v_folder_id;
 
   insert into public.review_materials(
-    user_id, title, board_program, subject, subject_folder_id,
+    user_id, title, board_program, subject, study_track, subject_folder_id,
     source_filename, file_uri, mime_type, file_size, extracted_text
   ) values (
-    p_friend_id, v_source.title, v_source.board_program, v_source.subject, v_folder_id,
+    p_friend_id, v_source.title, v_source.board_program, v_source.subject, v_source.study_track, v_folder_id,
     null, null, null, null, null
   ) returning id into v_recipient_material_id;
 
   insert into public.practice_items(
-    user_id, material_id, board_program, subject, type, question, answer, rationale, difficulty
+    user_id, material_id, board_program, subject, study_track, type, question, answer, rationale, difficulty
   )
   select p_friend_id, v_recipient_material_id, i.board_program, i.subject,
-    i.type, i.question, i.answer, i.rationale, i.difficulty
+    i.study_track, i.type, i.question, i.answer, i.rationale, i.difficulty
   from public.practice_items i
   where i.user_id = v_user_id and i.material_id = v_source.id;
 
-  insert into public.flashcards(user_id, material_id, board_program, subject, front, back)
-  select p_friend_id, v_recipient_material_id, c.board_program, c.subject, c.front, c.back
+  insert into public.flashcards(user_id, material_id, board_program, subject, study_track, front, back)
+  select p_friend_id, v_recipient_material_id, c.board_program, c.subject, c.study_track, c.front, c.back
   from public.flashcards c
   where c.user_id = v_user_id and c.material_id = v_source.id;
 
@@ -1853,3 +2088,238 @@ revoke all on function public.share_reviewer_with_friend(uuid, uuid) from PUBLIC
 grant execute on function public.share_reviewer_with_friend(uuid, uuid) to authenticated;
 revoke all on function public.share_reviewers_with_friend(uuid[], uuid) from PUBLIC, anon, authenticated;
 grant execute on function public.share_reviewers_with_friend(uuid[], uuid) to authenticated;
+
+-- Collaborative study blocks
+create table if not exists public.study_blocks (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null check (char_length(trim(name)) between 2 and 80),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.study_block_members (
+  block_id uuid not null references public.study_blocks(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner','member')),
+  joined_at timestamptz not null default now(),
+  messages_read_at timestamptz not null default now(),
+  primary key (block_id, user_id)
+);
+
+create table if not exists public.study_group_messages (
+  id uuid primary key default gen_random_uuid(),
+  block_id uuid not null references public.study_blocks(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(trim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists study_group_messages_block_created_idx
+  on public.study_group_messages(block_id, created_at desc);
+
+create table if not exists public.study_block_reviewers (
+  id uuid primary key default gen_random_uuid(),
+  block_id uuid not null references public.study_blocks(id) on delete cascade,
+  material_id uuid not null references public.review_materials(id) on delete cascade,
+  added_by uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (block_id, material_id)
+);
+
+alter table public.study_blocks enable row level security;
+alter table public.study_block_members enable row level security;
+alter table public.study_group_messages enable row level security;
+alter table public.study_block_reviewers enable row level security;
+revoke all on public.study_group_messages from public, anon, authenticated;
+
+drop policy if exists study_blocks_member_select on public.study_blocks;
+create policy study_blocks_member_select on public.study_blocks for select using (
+  exists (select 1 from public.study_block_members m where m.block_id = id and m.user_id = auth.uid())
+);
+drop policy if exists study_blocks_owner_insert on public.study_blocks;
+create policy study_blocks_owner_insert on public.study_blocks for insert with check (owner_id = auth.uid());
+drop policy if exists study_blocks_owner_update on public.study_blocks;
+create policy study_blocks_owner_update on public.study_blocks for update using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+drop policy if exists study_block_members_member_select on public.study_block_members;
+create policy study_block_members_member_select on public.study_block_members for select using (
+  exists (select 1 from public.study_block_members m where m.block_id = block_id and m.user_id = auth.uid())
+);
+drop policy if exists study_block_members_owner_insert on public.study_block_members;
+create policy study_block_members_owner_insert on public.study_block_members for insert with check (
+  exists (select 1 from public.study_blocks b where b.id = block_id and b.owner_id = auth.uid())
+);
+drop policy if exists study_block_members_owner_delete on public.study_block_members;
+create policy study_block_members_owner_delete on public.study_block_members for delete using (
+  exists (select 1 from public.study_blocks b where b.id = block_id and b.owner_id = auth.uid())
+);
+
+drop policy if exists study_block_reviewers_member_select on public.study_block_reviewers;
+create policy study_block_reviewers_member_select on public.study_block_reviewers for select using (
+  exists (select 1 from public.study_block_members m where m.block_id = block_id and m.user_id = auth.uid())
+);
+drop policy if exists study_block_reviewers_member_insert on public.study_block_reviewers;
+create policy study_block_reviewers_member_insert on public.study_block_reviewers for insert with check (
+  added_by = auth.uid()
+  and exists (select 1 from public.study_block_members m where m.block_id = block_id and m.user_id = auth.uid())
+);
+drop policy if exists study_block_reviewers_member_delete on public.study_block_reviewers;
+create policy study_block_reviewers_member_delete on public.study_block_reviewers for delete using (
+  exists (select 1 from public.study_block_members m where m.block_id = block_id and m.user_id = auth.uid())
+);
+
+-- Synced from migrations/202611260002_study_block_rls.sql
+create or replace function public.is_study_block_member(p_block_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.study_block_members m
+    where m.block_id = p_block_id and m.user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_study_block_owner(p_block_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.study_blocks b
+    where b.id = p_block_id and b.owner_id = auth.uid()
+  );
+$$;
+
+revoke all on function public.is_study_block_member(uuid) from PUBLIC, anon;
+revoke all on function public.is_study_block_owner(uuid) from PUBLIC, anon;
+grant execute on function public.is_study_block_member(uuid) to authenticated;
+grant execute on function public.is_study_block_owner(uuid) to authenticated;
+
+create or replace function public.mark_friend_messages_read(p_friend_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+  if p_friend_id is null or p_friend_id = v_user_id then raise exception 'Choose a friend to message.'; end if;
+  if not exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = v_user_id and f.addressee_id = p_friend_id)
+        or (f.requester_id = p_friend_id and f.addressee_id = v_user_id))
+  ) then
+    raise exception 'Messaging is available only between accepted friends.';
+  end if;
+
+  update public.friend_messages
+  set read_at = clock_timestamp()
+  where sender_id = p_friend_id
+    and recipient_id = v_user_id
+    and read_at is null;
+end;
+$$;
+
+create or replace function public.mark_study_group_messages_read(p_block_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+  if p_block_id is null or not public.is_study_block_member(p_block_id) then
+    raise exception 'You are not a member of this group.';
+  end if;
+
+  update public.study_block_members membership
+  set messages_read_at = clock_timestamp()
+  where membership.block_id = p_block_id
+    and membership.user_id = v_user_id
+    and exists (
+      select 1
+      from public.study_group_messages message
+      where message.block_id = p_block_id
+        and message.sender_id <> v_user_id
+        and message.created_at > membership.messages_read_at
+    );
+end;
+$$;
+
+create or replace function public.get_unread_friend_message_count()
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_count bigint;
+begin
+  if v_user_id is null then raise exception 'Authentication is required.'; end if;
+
+  select
+    (select count(*)
+     from public.friend_messages message
+     where message.recipient_id = v_user_id
+       and message.read_at is null)
+    +
+    (select count(*)
+     from public.study_block_members membership
+     join public.study_group_messages message on message.block_id = membership.block_id
+     where membership.user_id = v_user_id
+       and message.sender_id <> v_user_id
+       and message.created_at > membership.messages_read_at)
+  into v_count;
+
+  return v_count::integer;
+end;
+$$;
+
+revoke all on function public.mark_friend_messages_read(uuid) from public, anon, authenticated;
+grant execute on function public.mark_friend_messages_read(uuid) to authenticated;
+revoke all on function public.mark_study_group_messages_read(uuid) from public, anon, authenticated;
+grant execute on function public.mark_study_group_messages_read(uuid) to authenticated;
+revoke all on function public.get_unread_friend_message_count() from public, anon, authenticated;
+grant execute on function public.get_unread_friend_message_count() to authenticated;
+
+drop policy if exists study_blocks_member_select on public.study_blocks;
+create policy study_blocks_member_select on public.study_blocks
+  for select using (public.is_study_block_member(id));
+drop policy if exists study_block_members_member_select on public.study_block_members;
+create policy study_block_members_member_select on public.study_block_members
+  for select using (public.is_study_block_member(block_id));
+drop policy if exists study_block_members_owner_insert on public.study_block_members;
+create policy study_block_members_owner_insert on public.study_block_members
+  for insert with check (public.is_study_block_owner(block_id));
+drop policy if exists study_block_members_owner_delete on public.study_block_members;
+create policy study_block_members_owner_delete on public.study_block_members
+  for delete using (public.is_study_block_owner(block_id));
+drop policy if exists study_block_reviewers_member_select on public.study_block_reviewers;
+create policy study_block_reviewers_member_select on public.study_block_reviewers
+  for select using (public.is_study_block_member(block_id));
+drop policy if exists study_block_reviewers_member_insert on public.study_block_reviewers;
+create policy study_block_reviewers_member_insert on public.study_block_reviewers
+  for insert with check (
+    added_by = auth.uid()
+    and public.is_study_block_member(block_id)
+    and exists (
+      select 1 from public.review_materials r
+      where r.id = material_id and r.user_id = auth.uid()
+    )
+  );
+drop policy if exists study_block_reviewers_member_delete on public.study_block_reviewers;
+create policy study_block_reviewers_member_delete on public.study_block_reviewers
+  for delete using (
+    added_by = auth.uid() or public.is_study_block_owner(block_id)
+  );

@@ -1,39 +1,125 @@
 import { useEffect, useState } from 'react'
-import { explainText } from '@/lib/ai'
+import { explainText, type AiReference } from '@/lib/ai'
+import { useAuth } from '@/context/AuthContext'
 import type { BoardProgramKey } from '@/types'
 import { Button, Icon, Spinner, useToast } from '@/components/ui'
+import StudyMarkdown from '@/components/StudyMarkdown'
+import { supabase } from '@/lib/supabase'
 
 interface AiHelperProps {
   /** Text describing the question, options, correct answer, and rationale */
   contextText: string
+  materialId: string | null
   program: BoardProgramKey
   subject: string
   /** Changes per question so state resets automatically */
   itemKey: string
 }
 
-export default function AiHelper({ contextText, program, subject, itemKey }: AiHelperProps) {
+interface SourceDocument {
+  title: string
+  text: string
+}
+
+function AiSourceNotes({
+  references,
+  searchSuggestions,
+  documentTitle,
+}: {
+  references: AiReference[]
+  searchSuggestions?: string
+  documentTitle?: string
+}) {
+  return (
+    <div className="ai-helper-attribution">
+      <strong>References</strong>
+      {references.length ? (
+        <ol>
+          {references.map(reference => (
+            <li key={reference.url}>
+              <a href={reference.url} target="_blank" rel="noopener noreferrer">{reference.title}</a>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="ai-helper-no-references">No web references were returned.</p>
+      )}
+      {searchSuggestions && (
+        <iframe
+          className="ai-helper-search-suggestions"
+          title="Google Search suggestions"
+          srcDoc={searchSuggestions}
+          sandbox="allow-scripts allow-forms allow-popups"
+        />
+      )}
+      {documentTitle && <p className="ai-helper-study-source">Uploaded study material: {documentTitle}</p>}
+    </div>
+  )
+}
+
+export default function AiHelper({ contextText, materialId, program, subject, itemKey }: AiHelperProps) {
+  const { profile } = useAuth()
   const { addToast } = useToast()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [explanation, setExplanation] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
-  const [thread, setThread] = useState<{ q: string; a: string }[]>([])
+  const [sourceDocument, setSourceDocument] = useState<SourceDocument | null>(null)
+  const [references, setReferences] = useState<AiReference[]>([])
+  const [searchSuggestions, setSearchSuggestions] = useState<string>()
+  const [thread, setThread] = useState<{
+    q: string
+    a: string
+    references: AiReference[]
+    searchSuggestions?: string
+  }[]>([])
 
   useEffect(() => {
     setOpen(false)
     setExplanation(null)
     setQuestion('')
+    setSourceDocument(null)
+    setReferences([])
+    setSearchSuggestions(undefined)
     setThread([])
     setLoading(false)
   }, [itemKey])
+
+  async function loadSourceDocument(): Promise<SourceDocument | null> {
+    if (!materialId) return null
+    if (!profile?.id) throw new Error('Sign in to load the uploaded study document.')
+
+    const { data, error } = await supabase
+      .from('review_materials')
+      .select('title,extracted_text')
+      .eq('user_id', profile.id)
+      .eq('study_track', profile.track || 'board')
+      .eq('id', materialId)
+      .maybeSingle()
+    if (error) throw error
+    if (!data) throw new Error('The uploaded study document could not be found.')
+    return { title: data.title, text: data.extracted_text || '' }
+  }
 
   async function explain() {
     if (loading || !contextText) return
     setLoading(true)
     try {
-      const r = await explainText({ selectedText: contextText, program, subject })
+      const source = await loadSourceDocument()
+      setSourceDocument(source)
+      const r = await explainText({
+        selectedText: contextText,
+        documentText: source?.text,
+        documentTitle: source?.title,
+        program,
+        subject,
+        track: profile?.track || 'board',
+        concise: true,
+        googleSearch: true,
+      })
       setExplanation(r.explanation)
+      setReferences(r.references)
+      setSearchSuggestions(r.searchSuggestions)
       setOpen(true)
     } catch (e: any) {
       addToast({ type: 'error', title: 'AI explanation failed', message: e.message })
@@ -47,8 +133,23 @@ export default function AiHelper({ contextText, program, subject, itemKey }: AiH
     if (!q || loading) return
     setLoading(true)
     try {
-      const r = await explainText({ selectedText: contextText, followUp: q, program, subject })
-      setThread(t => [...t, { q, a: r.explanation }])
+      const r = await explainText({
+        selectedText: contextText,
+        documentText: sourceDocument?.text,
+        documentTitle: sourceDocument?.title,
+        followUp: q,
+        program,
+        subject,
+        track: profile?.track || 'board',
+        concise: true,
+        googleSearch: true,
+      })
+      setThread(t => [...t, {
+        q,
+        a: r.explanation,
+        references: r.references,
+        searchSuggestions: r.searchSuggestions,
+      }])
       setQuestion('')
     } catch (e: any) {
       addToast({ type: 'error', title: 'AI request failed', message: e.message })
@@ -79,15 +180,27 @@ export default function AiHelper({ contextText, program, subject, itemKey }: AiH
           <Spinner size="sm" /> Thinking…
         </div>
       ) : (
-        <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-dim)', whiteSpace: 'pre-wrap' }}>
-          {explanation}
+        <div className="ai-helper-content">
+          <StudyMarkdown>{explanation || ''}</StudyMarkdown>
         </div>
+      )}
+      {!loading && explanation && (
+        <AiSourceNotes
+          references={references}
+          searchSuggestions={searchSuggestions}
+          documentTitle={sourceDocument?.title}
+        />
       )}
 
       {thread.map((t, i) => (
         <div key={i} style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--primary)', marginBottom: 4 }}>You: {t.q}</div>
-          <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-dim)', whiteSpace: 'pre-wrap' }}>{t.a}</div>
+          <div className="ai-helper-content"><StudyMarkdown>{t.a}</StudyMarkdown></div>
+          <AiSourceNotes
+            references={t.references}
+            searchSuggestions={t.searchSuggestions}
+            documentTitle={sourceDocument?.title}
+          />
         </div>
       ))}
 

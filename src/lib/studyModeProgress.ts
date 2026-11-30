@@ -3,7 +3,7 @@ export interface StudyModeProgress {
   hasUncompletedAlternative: boolean
 }
 
-export const STUDY_MODE_VALUES = ['flashcards', 'mcq', 'diagnosis', 'sequence', 'enumeration', 'identification'] as const
+export const STUDY_MODE_VALUES = ['flashcards', 'mcq', 'diagnosis', 'sequence', 'enumeration', 'identification', 'calculation'] as const
 
 export function isStudyMode(value: unknown): value is typeof STUDY_MODE_VALUES[number] {
   return typeof value === 'string' && STUDY_MODE_VALUES.some(mode => mode === value)

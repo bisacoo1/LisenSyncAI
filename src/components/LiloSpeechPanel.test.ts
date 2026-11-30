@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getAnswerFeedbackMessage } from './LiloSpeechPanel'
 
-describe('Lilo answer feedback speech', () => {
+describe('Dr. Hoot answer feedback speech', () => {
   it('speaks the correct answer without adding rationale text', () => {
     expect(getAnswerFeedbackMessage(true, 'Metoprolol'))
       .toBe('Correct! The answer is Metoprolol.')

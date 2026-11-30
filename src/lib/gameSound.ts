@@ -1,5 +1,5 @@
 /**
- * Sound effects for Lilo's Rx Runner (Game Mode).
+ * Sound effects for Dr. Hoot's Rx Runner (Game Mode).
  *
  * Every effect is synthesized with the Web Audio API, so there are no external
  * audio files to ship and the bundle stays small. The audio context is only

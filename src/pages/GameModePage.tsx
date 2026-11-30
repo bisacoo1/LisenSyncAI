@@ -13,8 +13,9 @@ const GameWorld3D = lazy(() => import('@/components/GameWorld3D'))
 type Obstacle = GameWorldObstacle
 type GameStatus = 'ready' | 'running' | 'paused' | 'gameover'
 
-const CHECKPOINT_DISTANCE = 200
+const CHECKPOINT_DISTANCE = 50
 const QUESTION_SECONDS = 20
+const GATE_SPAWN_DISTANCE = 50
 const WORLDS = [
   { name: 'Pharmora Central', sign: 'CITY LINE' },
   { name: 'Riverside Station', sign: 'RIVER ROUTE' },
@@ -34,6 +35,11 @@ export default function GameModePage() {
   const [playerAction, setPlayerAction] = useState<PlayerAction>('run')
   const [obstacles, setObstacles] = useState<Obstacle[]>([])
   const [collectibles, setCollectibles] = useState<GameWorldCollectible[]>([])
+  const [gates, setGates] = useState<Array<{ id: number; lane: number; progress: number; optionIndex: number; optionText: string }>>([])
+  const gatesRef = useRef<Array<{ id: number; lane: number; progress: number; optionIndex: number; optionText: string }>>([])
+  useEffect(() => {
+    gatesRef.current = gates
+  }, [gates])
   const [distance, setDistance] = useState(0)
   const [totalDistance, setTotalDistance] = useState(0)
   const [score, setScore] = useState(0)
@@ -42,6 +48,9 @@ export default function GameModePage() {
   const [timeLeft, setTimeLeft] = useState(QUESTION_SECONDS)
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null)
   const [answerResult, setAnswerResult] = useState<'correct' | 'wrong' | null>(null)
+  const [gatesActive, setGatesActive] = useState(false)
+  const [gateQuestionIndex, setGateQuestionIndex] = useState(0)
+  const [gateTimer, setGateTimer] = useState(20)
   const [soundOn, setSoundOn] = useState(gameSound.isEnabled)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [isSpeaking, setIsSpeaking] = useState(false)
@@ -54,6 +63,7 @@ export default function GameModePage() {
   const obstacleSpawnTimer = useRef(0)
   const obstacleId = useRef(0)
   const collectibleId = useRef(0)
+  const gateId = useRef(0)
   const obstaclesRef = useRef<Obstacle[]>([])
   const collectiblesRef = useRef<GameWorldCollectible[]>([])
   const distanceRef = useRef(0)
@@ -75,13 +85,9 @@ export default function GameModePage() {
   useEffect(() => {
     if (!profile) return
     async function load() {
-      // Only show the preparation card on the very first load. When the profile
-      // is refreshed mid-run (resumeAfterCheckpoint), a full "Preparing…"
-      // overlay would flash over the game while obstacles keep moving, making
-      // the player lose through no fault of their own.
       const firstLoad = items.length === 0
       if (firstLoad) setLoading(true)
-      let subjectQuery = supabase.from('practice_items').select('subject').eq('user_id', profile!.id).eq('type', 'mcq')
+      let subjectQuery = supabase.from('practice_items').select('subject').eq('user_id', profile!.id).eq('study_track', profile!.track || 'board').eq('type', 'mcq')
       if (materialId) subjectQuery = subjectQuery.eq('material_id', materialId)
       const { data: subjectData } = await subjectQuery
       const names = [...new Set((subjectData as Array<{ subject: string }> | null)?.map(row => row.subject) || [])]
@@ -99,6 +105,7 @@ export default function GameModePage() {
         .from('practice_items')
         .select('*')
         .eq('user_id', profile!.id)
+        .eq('study_track', profile!.track || 'board')
         .eq('subject', chosenSubject)
         .eq('type', 'mcq')
       if (materialId) itemQuery = itemQuery.eq('material_id', materialId)
@@ -112,6 +119,8 @@ export default function GameModePage() {
   const currentQuestion = items[questionIndex % Math.max(items.length, 1)] || null
   const mcqQuestion = currentQuestion?.question as McqQuestion | undefined
   const mcqAnswer = currentQuestion?.answer as McqAnswer | undefined
+  const gateQuestion = gatesActive ? items[gateQuestionIndex % items.length] : null
+  const gateMcqQuestion = gateQuestion?.question as McqQuestion | undefined
   const worldIndex = Math.floor(totalDistance / (CHECKPOINT_DISTANCE * 4)) % WORLDS.length
   const world = WORLDS[worldIndex]
 
@@ -155,7 +164,7 @@ export default function GameModePage() {
       setVoiceLoading(false)
       addToast({
         type: 'error',
-        title: 'Lilo could not speak',
+        title: 'Dr. Hoot could not speak',
         message: error instanceof Error ? error.message : 'Speech playback failed.',
       })
     })
@@ -273,15 +282,99 @@ export default function GameModePage() {
       const nextDistance = distanceRef.current + 1
       distanceRef.current = nextDistance
       setDistance(nextDistance)
-      if (nextDistance >= CHECKPOINT_DISTANCE && nextDistance - 1 < CHECKPOINT_DISTANCE) {
-        setStatus('paused')
-        timeLeftRef.current = QUESTION_SECONDS
-        setTimeLeft(QUESTION_SECONDS)
+      if (nextDistance >= CHECKPOINT_DISTANCE && nextDistance - 1 < CHECKPOINT_DISTANCE && !gatesActive) {
+        // Spawn gates and pause the game, clear obstacles and collectibles
+        console.log('Spawning gates at distance:', nextDistance, 'questionIndex:', questionIndex, 'items.length:', items.length)
+        setGatesActive(true)
+        setStatus('paused') // Pause the game
+        setGateTimer(20) // Reset timer
+        // Clear obstacles and collectibles so player can focus on gates
+        obstaclesRef.current = []
+        setObstacles([])
+        collectiblesRef.current = []
+        setCollectibles([])
+        setGateQuestionIndex(questionIndex)
         setSelectedAnswer(null)
         setAnswerResult(null)
+        const question = items[questionIndex % items.length]
+        const mcqQuestion = question?.question as McqQuestion | undefined
+        console.log('Question found:', !!question, 'mcqQuestion:', !!mcqQuestion, 'options:', mcqQuestion?.options?.length)
+        if (mcqQuestion && mcqQuestion.options.length >= 2) {
+          const shuffledLanes = [0, 1, 2].sort(() => Math.random() - 0.5)
+          const newGates = mcqQuestion.options.slice(0, 3).map((option, index) => ({
+            id: ++gateId.current,
+            lane: shuffledLanes[index],
+            progress: 60, // Position gates a bit further for better visibility
+            optionIndex: index,
+            optionText: option,
+          }))
+          console.log('Created gates:', newGates)
+          setGates(newGates)
+          gatesRef.current = newGates
+        }
       }
       setTotalDistance(previous => previous + 1)
       setScore(previous => previous + 1)
+
+      // Move gates and detect collision (only when running)
+      let nextGates = gatesRef.current.map(gate => ({
+        ...gate,
+        progress: status === 'running' ? gate.progress + 5 : gate.progress // Only move when running
+      }))
+      const gateCollision = nextGates.find(gate =>
+        gate.lane === lane && gate.progress > 76 && gate.progress < 91 && !answerResult,
+      )
+      if (gateCollision && gatesActive) {
+        const question = items[gateQuestionIndex % items.length]
+        const mcqAnswer = question?.answer as McqAnswer | undefined
+        const correct = mcqAnswer && gateCollision.optionIndex === mcqAnswer.correctIndex
+        setAnswerResult(correct ? 'correct' : 'wrong')
+        setSelectedAnswer(gateCollision.optionIndex)
+        if (correct) {
+          gameSound.playCheckpointCorrect()
+          addFloatingText('+100', '#4ade80')
+          setCombo(previous => previous + 1)
+          setScore(previous => previous + 100)
+          setGameMessage('Correct! +100 points')
+        } else {
+          gameSound.playCheckpointWrong()
+          setCombo(0)
+          const nextLives = Math.max(0, livesRef.current - 1)
+          livesRef.current = nextLives
+          setLives(nextLives)
+          setGameMessage('Wrong gate! Dr. Hoot lost a heart.')
+          if (nextLives === 0) {
+            gameSound.playGameOver()
+            setStatus('gameover')
+          }
+        }
+        // Record answer to leaderboard
+        if (question && user) {
+          void supabase.rpc('record_game_mcq_attempt', {
+            p_practice_item_id: question.id,
+            p_selected: gateCollision.optionIndex,
+          })
+        }
+        // Clear gates after a delay and resume
+        setTimeout(() => {
+          setGates([])
+          gatesRef.current = []
+          setGatesActive(false)
+          setQuestionIndex(previous => previous + 1)
+          distanceRef.current = 0
+          setDistance(0)
+          setAnswerResult(null)
+          setSelectedAnswer(null)
+          if (livesRef.current > 0) {
+            setStatus('running') // Resume the game
+          }
+        }, 1500)
+        nextGates = nextGates.filter(gate => gate.id !== gateCollision.id)
+      }
+      // Remove gates that passed the player
+      nextGates = nextGates.filter(gate => gate.progress < 100)
+      setGates(nextGates)
+      gatesRef.current = nextGates
 
       let nextObstacles = [
         ...obstaclesRef.current.map(obstacle => ({ ...obstacle, progress: obstacle.progress + 5 }))
@@ -308,7 +401,7 @@ export default function GameModePage() {
           const nextLives = Math.max(0, livesRef.current - 1)
           livesRef.current = nextLives
           setLives(nextLives)
-          setGameMessage('Ouch! Lilo hit an obstacle.')
+          setGameMessage('Ouch! Dr. Hoot hit an obstacle.')
           if (nextLives === 0) {
             gameSound.playGameOver()
             setStatus('gameover')
@@ -376,7 +469,7 @@ export default function GameModePage() {
     }
   }, [status, answerResult, questionIndex])
 
-  // Lilo reads the checkpoint question aloud when it appears.
+  // Dr. Hoot reads the checkpoint question aloud when it appears.
   useEffect(() => {
     if (status !== 'paused' || answerResult !== null || !mcqQuestion) return
     const timer = window.setTimeout(() => {
@@ -385,7 +478,7 @@ export default function GameModePage() {
     return () => window.clearTimeout(timer)
   }, [status, answerResult, mcqQuestion, gameQuestionText, speakMessage])
 
-  // Lilo reads the answer result after the user submits.
+  // Dr. Hoot reads the answer result after the user submits.
   useEffect(() => {
     if (answerResult === null || !mcqQuestion || !mcqAnswer) {
       setResultAnnounced(false)
@@ -442,12 +535,12 @@ export default function GameModePage() {
     if (profile) await refreshProfile()
   }, [addToast, currentQuestion, profile, refreshProfile, selectedAnswer, user])
 
-  // Auto-start the resume countdown only after Lilo has finished speaking
-  // the answer result. The countdown must not cut Lilo off mid-sentence.
+  // Auto-start the resume countdown only after Dr. Hoot has finished speaking
+  // the answer result. The countdown must not cut Dr. Hoot off mid-sentence.
   useEffect(() => {
     if (answerResult === null) return
     if (livesRef.current === 0) return
-    if (!resultAnnounced) return // Lilo hasn't started speaking the result yet
+    if (!resultAnnounced) return // Dr. Hoot hasn't started speaking the result yet
     if (isSpeaking || voiceLoading) return // Wait for generation and playback to finish.
     wasCorrectRef.current = answerResult === 'correct'
     setCountdown(3)
@@ -533,11 +626,97 @@ export default function GameModePage() {
     setSearchParams(nextSubject ? { subject: nextSubject, ...(materialId ? { material: materialId } : {}) } : {})
   }
 
+  // Gate timer countdown
+  useEffect(() => {
+    if (!gatesActive || status !== 'paused' || answerResult !== null) {
+      if (timerRef.current) window.clearInterval(timerRef.current)
+      return
+    }
+    timerRef.current = window.setInterval(() => {
+      setGateTimer(prev => {
+        if (prev <= 1) {
+          window.clearInterval(timerRef.current!)
+          timerRef.current = null
+          // Time's up - choose wrong answer randomly
+          const randomGate = gatesRef.current[Math.floor(Math.random() * gatesRef.current.length)]
+          if (randomGate) {
+            moveLane(randomGate.lane)
+            setTimeout(() => setStatus('running'), 300)
+          }
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current)
+    }
+  }, [gatesActive, status, answerResult, moveLane])
+
+  // While gates are active and game is paused, number keys (1-3) and letter keys (A-C)
+  // pick the matching gate directly.
+  useEffect(() => {
+    if (status !== 'paused' || !gatesActive || answerResult !== null || !gateMcqQuestion) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
+      const key = event.key.toLowerCase()
+      let optionIndex: number | null = null
+      if (['1', '2', '3'].includes(event.key)) {
+        optionIndex = Number(event.key) - 1
+      } else {
+        const letterIndex = 'abc'.indexOf(key)
+        if (letterIndex >= 0) optionIndex = letterIndex
+      }
+      if (optionIndex == null || optionIndex >= gateMcqQuestion.options.length) return
+      event.preventDefault()
+      // Find the gate with this optionIndex and move to its lane
+      const gate = gatesRef.current.find(g => g.optionIndex === optionIndex)
+      if (gate) {
+        moveLane(gate.lane)
+        // Resume the game after a brief delay
+        setTimeout(() => {
+          setStatus('running')
+        }, 300)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [status, gatesActive, answerResult, gateMcqQuestion, moveLane])
+  useEffect(() => {
+    if (status !== 'paused' || !gatesActive || answerResult !== null || !gateMcqQuestion) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
+      const key = event.key.toLowerCase()
+      let optionIndex: number | null = null
+      if (['1', '2', '3'].includes(event.key)) {
+        optionIndex = Number(event.key) - 1
+      } else {
+        const letterIndex = 'abc'.indexOf(key)
+        if (letterIndex >= 0) optionIndex = letterIndex
+      }
+      if (optionIndex == null || optionIndex >= gateMcqQuestion.options.length) return
+      event.preventDefault()
+      // Find the gate with this optionIndex and move to its lane
+      const gate = gatesRef.current.find(g => g.optionIndex === optionIndex)
+      if (gate) {
+        moveLane(gate.lane)
+        // Resume the game after a brief delay
+        setTimeout(() => {
+          setStatus('running')
+        }, 300)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [status, gatesActive, answerResult, gateMcqQuestion, moveLane])
+
   return (
     <div className="game-page">
       {loading ? (
         <Card padding="lg" className="game-preparation">
-          <div className="game-empty">Preparing Lilo's questions…</div>
+          <div className="game-empty">Preparing Dr. Hoot’s questions…</div>
         </Card>
       ) : items.length === 0 ? (
         <Card padding="lg" className="game-empty-card">
@@ -569,7 +748,7 @@ export default function GameModePage() {
           {combo > 1 && <div className="combo-badge">Combo x{combo}</div>}
           <div className="game-header">
             <div className="game-title">
-              <span className="section-kicker"><span className="eyebrow-dot" /> LILO GAME MODE</span>
+              <span className="section-kicker"><span className="eyebrow-dot" /> SUBWAY GAME MODE</span>
               <h1>Rx Runner</h1>
             </div>
             {subjects.length > 1 && (
@@ -611,6 +790,7 @@ export default function GameModePage() {
                     action={playerAction}
                     obstacles={obstacles}
                     collectibles={collectibles}
+                    gates={gates}
                     worldIndex={worldIndex}
                     onSwipe={handleSwipe}
                     event={gameEvent}
@@ -619,7 +799,7 @@ export default function GameModePage() {
                 {status === 'ready' && (
                   <div className="runner-overlay">
                     <h2>Ready to run?</h2>
-                    <p>Change lanes, jump over bins, and slide under IV racks.</p>
+                    <p>Switch tracks, jump barriers, and slide under overhead obstacles.</p>
                     <Button size="lg" onClick={startGame} leftIcon="zap">Start run</Button>
                   </div>
                 )}
@@ -631,88 +811,30 @@ export default function GameModePage() {
                   </div>
                 )}
                 {status === 'running' && gameMessage && <div className="runner-message">{gameMessage}</div>}
+                {gatesActive && gateMcqQuestion && (
+                  <div className="gate-question-hud">
+                    <div className="gate-question-badge">Choose the correct gate</div>
+                    <div className="gate-question-text">
+                      {gateMcqQuestion.stem}
+                      <div className="gate-timer">{gateTimer}s</div>
+                    </div>
+                    <div className="gate-question-hint">
+                      Press 1, 2, or 3 (or A, B, C) to choose · or steer into the correct gate
+                    </div>
+                    {status === 'paused' && !answerResult && (
+                      <Button
+                        size="sm"
+                        onClick={() => setStatus('running')}
+                        rightIcon="arrow-right"
+                      >
+                        Resume run
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {countdown != null && (
                   <div className="game-countdown">
                     <span className="countdown-number">{countdown > 0 ? countdown : 'Go!'}</span>
-                  </div>
-                )}
-
-                {status === 'paused' && mcqQuestion && mcqAnswer && (
-                  <div className="checkpoint-overlay">
-                    <Card
-                      padding="lg"
-                      className="checkpoint-card"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-labelledby="checkpoint-question"
-                      aria-live="polite"
-                    >
-                      <div className="checkpoint-heading">
-                        <Badge variant="warning"><Icon name="flag" size={13} /> Checkpoint</Badge>
-                        <div className={`question-timer ${timeLeft <= 5 ? 'urgent' : ''}`}>
-                          <Icon name="timer" size={16} /> {timeLeft}s
-                        </div>
-                        <button
-                          type="button"
-                          className="game-sound-toggle"
-                          aria-label={isSpeaking ? 'Stop Lilo speaking' : 'Listen with Lilo'}
-                          aria-pressed={isSpeaking}
-                          disabled={!mcqQuestion || isSpeaking || voiceLoading}
-                          onClick={() => {
-                            if (isSpeaking) stopSpeech()
-                            else speakMessage(gameQuestionText())
-                          }}
-                        >
-                          <Icon name={isSpeaking ? 'x' : 'volume-2'} size={16} />
-                        </button>
-                      </div>
-                      {(voiceLoading || isSpeaking) && <p className="mascot-voice-loading" role="status">Lilo is speaking…</p>}
-                      <h2 id="checkpoint-question">{mcqQuestion.stem}</h2>
-                      <div className="checkpoint-options">
-                        {mcqQuestion.options.map((option, index) => {
-                          const selected = selectedAnswer === index
-                          const correct = mcqAnswer.correctIndex === index
-                          const state = answerResult && (correct ? 'correct' : selected ? 'wrong' : '')
-                          return (
-                            <button
-                              key={option}
-                              type="button"
-                              className={`checkpoint-option ${state}`}
-                              onClick={() => submitAnswer(index)}
-                              disabled={answerResult !== null}
-                            >
-                              <span>{String.fromCharCode(65 + index)}</span>
-                              {option}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      {answerResult && (
-                        <div className="checkpoint-result">
-                          <p className={answerResult === 'correct' ? 'correct' : 'wrong'}>
-                            {answerResult === 'correct' ? 'Correct! Lilo is back in motion.' : 'Not quite—Lilo lost a heart.'}
-                          </p>
-                          {currentQuestion.rationale && <small>{currentQuestion.rationale}</small>}
-                          {countdown != null ? (
-                            <div className="checkpoint-countdown">
-                              <span className="countdown-number">{countdown}</span>
-                              <span className="countdown-label">Resuming run…</span>
-                            </div>
-                          ) : (
-                            <Button
-                              onClick={() => {
-                                wasCorrectRef.current = answerResult === 'correct'
-                                setCountdown(3)
-                              }}
-                              rightIcon="arrow-right"
-                              disabled={lives <= 0 && answerResult === 'wrong'}
-                            >
-                              Continue run
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </Card>
                   </div>
                 )}
               </div>
@@ -725,8 +847,8 @@ export default function GameModePage() {
                   <button type="button" onClick={() => performAction('jump')} aria-label="Jump">
                     <Icon name="zap" size={18} /><span>Jump</span>
                   </button>
-                  <button type="button" onClick={() => performAction('slide')} aria-label="Slide">
-                    <Icon name="arrow-down" size={18} /><span>Slide</span>
+                  <button type="button" onClick={() => performAction('slide')} aria-label="Duck">
+                    <Icon name="arrow-down" size={18} /><span>Duck</span>
                   </button>
                   <button type="button" onClick={() => moveLane(lane + 1)} aria-label="Move right">
                     <Icon name="arrow-right" size={18} /><span>Lane</span>

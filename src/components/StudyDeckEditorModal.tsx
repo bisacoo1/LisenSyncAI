@@ -19,6 +19,10 @@ type Draft = {
   acceptable: string
   items: string
   answerItems: string
+  formula: string
+  resultUnit: string
+  precision: number
+  rationale: string
 }
 
 interface StudyDeckEditorModalProps {
@@ -36,6 +40,7 @@ const practiceTypeTitles: Record<PracticeType, string> = {
   flashcard_drill: 'Active recall',
   enumeration: 'Enumeration',
   identification: 'Identification',
+  calculation: 'Pharmaceutical calculations',
 }
 
 function blankDraft(): Draft {
@@ -49,6 +54,10 @@ function blankDraft(): Draft {
     acceptable: '',
     items: '',
     answerItems: '',
+    formula: '',
+    resultUnit: '',
+    precision: 2,
+    rationale: '',
   }
 }
 
@@ -81,13 +90,17 @@ function draftFromPracticeItem(item: PracticeItemRow): Draft {
     ...blankDraft(),
     prompt: asText(question.stem) || asText(question.prompt),
     context: asText(question.scenario),
-    answer: asText(answer.expected),
+    answer: typeof answer.value === 'number' ? String(answer.value) : asText(answer.expected),
     hint: item.hint || '',
     options: asLines(question.options).concat(['', '', '', '']).slice(0, 4),
     correctIndex: Number.isInteger(answer.correctIndex) ? Number(answer.correctIndex) : 0,
     acceptable: asLines(answer.acceptable).join('\n'),
     items: asLines(question.items).join('\n'),
     answerItems: asLines(answer.order || answer.items).join('\n'),
+    formula: asText(question.formula),
+    resultUnit: asText(question.resultUnit),
+    precision: Number.isInteger(answer.precision) ? Number(answer.precision) : 2,
+    rationale: item.rationale || '',
   }
 }
 
@@ -201,7 +214,9 @@ export default function StudyDeckEditorModal({
           ? { prompt: draft.prompt.trim(), items: lines(draft.items) }
           : type === 'enumeration'
             ? { prompt: draft.prompt.trim() }
-            : { stem: draft.prompt.trim() }
+            : type === 'calculation'
+              ? { stem: draft.prompt.trim(), formula: draft.formula.trim(), resultUnit: draft.resultUnit.trim() }
+              : { stem: draft.prompt.trim() }
     const answer = type === 'mcq'
       ? { correctIndex: draft.correctIndex }
       : type === 'diagnosis' || type === 'identification'
@@ -210,15 +225,18 @@ export default function StudyDeckEditorModal({
           ? { order: lines(draft.answerItems) }
           : type === 'enumeration'
             ? { items: lines(draft.answerItems) }
-            : { expected: draft.answer.trim() }
+            : type === 'calculation'
+              ? { value: draft.answer.trim() ? Number(draft.answer) : Number.NaN, precision: draft.precision }
+              : { expected: draft.answer.trim() }
+    const rationale = type === 'calculation' ? draft.rationale.trim() : null
     try {
       const [validated] = validateGeneratedPracticeItems(
-        [{ question, answer }],
+        [{ question, answer, rationale }],
         type,
         material.subject,
         material.board_program,
       )
-      return { question: validated.question, answer: validated.answer }
+      return { question: validated.question, answer: validated.answer, rationale: validated.rationale }
     } catch (validationError) {
       const reason = validationError instanceof Error
         ? validationError.message.replace(/^AI returned an invalid [\w_]+ item at position \d+: /, '')
@@ -264,7 +282,7 @@ export default function StudyDeckEditorModal({
         }
       } else {
         const type = activeItem.type as PracticeType
-        const { question, answer } = makePracticeContent(type)
+        const { question, answer, rationale } = makePracticeContent(type)
         if (activeItem.id) {
           const { error: updateError } = await supabase.rpc('update_review_practice_item', {
             p_item_id: activeItem.id,
@@ -272,6 +290,7 @@ export default function StudyDeckEditorModal({
             p_question: question,
             p_answer: answer,
             p_hint: draft.hint.trim() || null,
+            p_rationale: rationale,
           })
           if (updateError) throw new Error(updateError.message)
         } else {
@@ -283,7 +302,7 @@ export default function StudyDeckEditorModal({
             type,
             question,
             answer,
-            rationale: null,
+            rationale,
             hint: draft.hint.trim() || null,
           })
           if (insertError) throw new Error(insertError.message)
@@ -329,8 +348,8 @@ export default function StudyDeckEditorModal({
   }
 
   const availableTypes: EditableType[] = profile?.track === 'course'
-    ? ['flashcards', 'mcq', 'identification', 'enumeration', 'flashcard_drill']
-    : ['flashcards', 'mcq', 'diagnosis', 'sequence', 'flashcard_drill']
+    ? ['flashcards', 'mcq', 'identification', 'enumeration', 'calculation', 'flashcard_drill']
+    : ['flashcards', 'mcq', 'diagnosis', 'sequence', 'calculation', 'flashcard_drill']
   const editingType = activeItem?.type
 
   return (
@@ -436,6 +455,33 @@ export default function StudyDeckEditorModal({
                 <label className="reviewer-editor-field">
                   Answer items (one per line)
                   <textarea value={draft.answerItems} onChange={event => setDraft({ ...draft, answerItems: event.target.value })} rows={4} />
+                </label>
+              </>
+            ) : editingType === 'calculation' ? (
+              <>
+                <label className="reviewer-editor-field">
+                  Problem
+                  <textarea value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} rows={3} />
+                </label>
+                <label className="reviewer-editor-field">
+                  Formula
+                  <Input value={draft.formula} onChange={event => setDraft({ ...draft, formula: event.target.value })} />
+                </label>
+                <label className="reviewer-editor-field">
+                  Result unit
+                  <Input value={draft.resultUnit} onChange={event => setDraft({ ...draft, resultUnit: event.target.value })} />
+                </label>
+                <label className="reviewer-editor-field">
+                  Correct numeric answer
+                  <Input type="number" step="any" value={draft.answer} onChange={event => setDraft({ ...draft, answer: event.target.value })} />
+                </label>
+                <label className="reviewer-editor-field">
+                  Decimal places to accept
+                  <Input type="number" min={0} max={6} step={1} value={draft.precision} onChange={event => setDraft({ ...draft, precision: Number(event.target.value) })} />
+                </label>
+                <label className="reviewer-editor-field">
+                  Step-by-step solution
+                  <textarea value={draft.rationale} onChange={event => setDraft({ ...draft, rationale: event.target.value })} rows={4} />
                 </label>
               </>
             ) : (

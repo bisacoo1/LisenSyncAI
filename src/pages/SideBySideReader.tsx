@@ -104,7 +104,7 @@ export default function SideBySideReader() {
       setMaterial(null)
       setHighlights([])
       try {
-        let query = supabase.from('review_materials').select('*').eq('user_id', userId)
+        let query = supabase.from('review_materials').select('*').eq('user_id', userId).eq('study_track', profile?.track || 'board')
         query = materialId ? query.eq('id', materialId) : query.order('created_at', { ascending: false }).limit(1)
         const { data, error } = await query.maybeSingle()
         if (error) throw error
@@ -230,7 +230,7 @@ export default function SideBySideReader() {
     setMessages([{ role: 'user', content: `Explain this passage:\n\n${text}` }])
     setExplaining(true)
     try {
-      const result = await explainText({ selectedText: text, program: mat.board_program, subject: mat.subject })
+      const result = await explainText({ selectedText: text, program: mat.board_program, subject: mat.subject, track: profile.track || mat.study_track || 'board' })
       if (version !== requestVersion.current) return
       setCurrentExplanation({ text, explanation: result.explanation, model: result.model })
       setMessages(previous => [...previous, { role: 'assistant', content: result.explanation }])
@@ -292,7 +292,7 @@ export default function SideBySideReader() {
     setFollowUpInput('')
     setSendingFollowUp(true)
     try {
-      const result = await explainText({ selectedText: context, followUp: question, history, program: mat.board_program, subject: mat.subject })
+      const result = await explainText({ selectedText: context, followUp: question, history, program: mat.board_program, subject: mat.subject, track: profile.track || mat.study_track || 'board' })
       if (version !== requestVersion.current) return
       setMessages(previous => [...previous, { role: 'assistant', content: result.explanation }])
     } catch (e: any) {

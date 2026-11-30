@@ -47,7 +47,7 @@ export function AccountAvatarPicker({ open, onClose }: AccountAvatarPickerProps)
     if (!saving) onClose()
   }
 
-  async function saveAvatar(avatarId: ProfileAvatarId | null, file?: File) {
+  async function saveAvatar(avatarId: ProfileAvatarId, file?: File) {
     if (!profile || saving) return
     const previousPath = profile.avatar_path || null
     let uploadedPath: string | null = null
@@ -255,7 +255,7 @@ export function AccountAvatarPicker({ open, onClose }: AccountAvatarPickerProps)
               <Button
                 variant="primary"
                 leftIcon="save"
-                onClick={() => void saveAvatar(null, selectedFile)}
+                onClick={() => void saveAvatar('initials', selectedFile)}
                 loading={saving}
               >
                 Save photo

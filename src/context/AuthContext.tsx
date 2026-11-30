@@ -10,6 +10,7 @@ interface AuthContextValue {
   loading: boolean
   profileError: string | null
   refreshProfile: (uid?: string) => Promise<void>
+  setStudyTrack: (track: StudyTrack) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -110,6 +111,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const id = uid || currentUserId.current
       if (!id || currentUserId.current !== id) return
       await fetchProfile(id)
+    },
+    setStudyTrack: async (track) => {
+      const id = currentUserId.current
+      if (!id) throw new Error('You must be signed in to change study modes.')
+      if (!supabaseConfigured) {
+        throw new Error(supabaseConfigError || 'Study mode changes are not available right now.')
+      }
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ track, updated_at: new Date().toISOString() })
+        .eq('id', id)
+      if (error) throw error
+
+      if (mounted.current && currentUserId.current === id) {
+        setProfile((current) => current?.id === id ? { ...current, track } : current)
+      }
     },
     signOut: async () => {
       if (!supabaseConfigured) {

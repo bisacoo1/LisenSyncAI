@@ -4,17 +4,16 @@ import { Sidebar } from '@/components/Sidebar'
 import { Brand } from '@/components/Brand'
 import { useAuth } from '@/context/AuthContext'
 import { getLevelProgress } from '@/lib/analytics'
-import { PHARMACY_PROGRAM } from '@/lib/syllabus'
-import { Icon, Modal, useToast } from '@/components/ui'
-import { PROGRAM_SHORT_NAMES } from '@/lib/syllabus'
+import { Icon, Modal, TtsMascot, useToast } from '@/components/ui'
 import { AccountAvatarPicker } from '@/components/AccountAvatarPicker'
 import { ProfileAvatar } from '@/components/ProfileAvatar'
+import { StudyModeSwitcher } from '@/components/StudyModeSwitcher'
 import FloatingLiloChat from '@/components/FloatingLiloChat'
-import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Check, ShieldCheck, Sparkles } from 'lucide-react'
-import lilo from '@/assets/mascot/mascot-avatar-512.png'
+import { supabase } from '@/lib/supabase'
 
 const pageNames: Record<string, string> = {
   '/dashboard': 'Overview',
+  '/board-exam': 'PhLE readiness',
   '/reviewers': 'My reviewers',
   '/reviewer': 'Upload materials',
   '/side-by-side': 'Side by side',
@@ -36,6 +35,7 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [avatarPreviewOpen, setAvatarPreviewOpen] = useState(false)
+  const [unreadFriendMessageCount, setUnreadFriendMessageCount] = useState(0)
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('workspace-theme')
@@ -45,11 +45,13 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
     return true
   })
   const mobileMenuButton = useRef<HTMLButtonElement>(null)
+  const moreMenuRef = useRef<HTMLDetailsElement>(null)
   const accountMenuRef = useRef<HTMLDivElement>(null)
   const accountButtonRef = useRef<HTMLButtonElement>(null)
   const pageName =
     pageNames[location.pathname] || (location.pathname.startsWith('/side-by-side/') ? 'Reader' : 'Workspace')
-  const isDashboard = location.pathname === '/dashboard'
+  const isDashboard = location.pathname === '/dashboard' || location.pathname === '/board-exam'
+  const homePath = profile?.track === 'board' ? '/board-exam' : '/dashboard'
   const isReviewersPage = location.pathname === '/reviewers' || location.pathname.startsWith('/side-by-side')
   const isGamePage = location.pathname === '/game'
   const isLeaderboardPage = location.pathname === '/leaderboard'
@@ -73,6 +75,89 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
       })
     }
   }
+
+  useEffect(() => {
+    if (!profile?.id) return
+
+    let active = true
+    let updating = false
+    let loggedFailure = false
+    const updatePresence = async () => {
+      if (!active || updating || document.visibilityState === 'hidden') return
+      updating = true
+      try {
+        const { error } = await supabase.rpc('touch_my_presence')
+        if (error) throw new Error(error.message)
+        loggedFailure = false
+      } catch (presenceError) {
+        if (active && !loggedFailure) {
+          console.error('Could not update online presence:', presenceError)
+          loggedFailure = true
+        }
+      } finally {
+        updating = false
+      }
+    }
+
+    void updatePresence()
+    const interval = window.setInterval(() => { void updatePresence() }, 30_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void updatePresence()
+    }
+    window.addEventListener('focus', updatePresence)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', updatePresence)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [profile?.id])
+
+  useEffect(() => {
+    if (!profile?.id) {
+      setUnreadFriendMessageCount(0)
+      return
+    }
+
+    let active = true
+    let updating = false
+    let loggedFailure = false
+    const updateUnreadCount = async () => {
+      if (!active || updating || document.visibilityState === 'hidden') return
+      updating = true
+      try {
+        const { data, error } = await supabase.rpc('get_unread_friend_message_count')
+        if (error) throw new Error(error.message)
+        if (typeof data !== 'number' || !Number.isInteger(data) || data < 0) {
+          throw new Error('Unread message count was invalid.')
+        }
+        setUnreadFriendMessageCount(data)
+        loggedFailure = false
+      } catch (countError) {
+        if (active && !loggedFailure) {
+          console.error('Could not load unread friend message count:', countError)
+          loggedFailure = true
+        }
+      } finally {
+        updating = false
+      }
+    }
+
+    void updateUnreadCount()
+    const interval = window.setInterval(() => { void updateUnreadCount() }, 10_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void updateUnreadCount()
+    }
+    window.addEventListener('focus', updateUnreadCount)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', updateUnreadCount)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [profile?.id])
 
   useEffect(() => {
     if (isDark) {
@@ -163,8 +248,10 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
             >
               <Icon name="menu" size={21} />
             </button>
-            <Brand to="/dashboard" />
-            <span className="mobile-topbar-label">BS PHARMACY · PhLE</span>
+            <Brand to={homePath} />
+            <span className="mobile-topbar-label">
+              {profile?.track === 'course' ? 'BS PHARMACY · STUDY MODE' : profile ? 'BS PHARMACY · BOARD EXAM MODE' : 'BS PHARMACY'}
+            </span>
           </div>
 
           <Sidebar
@@ -187,15 +274,15 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
         {!focus && (
           <div className="workspace-topbar">
             <div className="workspace-topbar-brand">
-              <Brand to="/dashboard" />
+              <Brand to={homePath} />
             </div>
             <nav className="workspace-primary-nav" aria-label="Primary navigation">
               <Link
-                to="/dashboard"
+                to={homePath}
                 className={`workspace-primary-nav-link${isDashboard ? ' active' : ''}`}
                 aria-current={isDashboard ? 'page' : undefined}
               >
-                Overview
+                {profile?.track === 'board' ? 'PhLE overview' : 'Overview'}
               </Link>
               <Link
                 to="/reviewers"
@@ -218,7 +305,7 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
               >
                 Leaderboards
               </Link>
-              <details className="workspace-primary-more">
+              <details ref={moreMenuRef} className="workspace-primary-more">
                 <summary className={`workspace-primary-nav-link${isMorePage ? ' active' : ''}`}>
                   More
                   <Icon name="chevron-down" size={14} aria-hidden="true" />
@@ -232,6 +319,10 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
                   <Link to="/analytics" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>
                     Analytics
                   </Link>
+                  <StudyModeSwitcher
+                    className="workspace-primary-more-mode"
+                    onModeChanged={() => moreMenuRef.current?.removeAttribute('open')}
+                  />
                 </div>
               </details>
             </nav>
@@ -249,12 +340,21 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
                 <Link
                   to="/friends"
                   className={`workspace-nav-icon-link${location.pathname === '/friends' ? ' active' : ''}`}
-                  aria-label="Friends"
+                  aria-label={unreadFriendMessageCount > 0
+                    ? `Friends, ${unreadFriendMessageCount} unread ${unreadFriendMessageCount === 1 ? 'message' : 'messages'}`
+                    : 'Friends'}
                   aria-current={location.pathname === '/friends' ? 'page' : undefined}
-                  title="Friends"
+                  title={unreadFriendMessageCount > 0
+                    ? `Friends · ${unreadFriendMessageCount} unread ${unreadFriendMessageCount === 1 ? 'message' : 'messages'}`
+                    : 'Friends'}
                 >
                   <Icon name="users" size={18} aria-hidden="true" />
                   <span>Friends</span>
+                  {unreadFriendMessageCount > 0 && (
+                    <span className="workspace-unread-badge" aria-hidden="true">
+                      {Math.min(unreadFriendMessageCount, 99)}
+                    </span>
+                  )}
                 </Link>
                 <Link
                   to="/achievements"
@@ -327,7 +427,7 @@ export function Layout({ children, focus = false }: { children?: ReactNode; focu
                       <div className="workspace-account-identity">
                         <strong>{accountName}</strong>
                         {user?.email && <span>{user.email}</span>}
-                        <small>{profile.track === 'course' ? 'Course mode' : PHARMACY_PROGRAM.shortName}</small>
+                        <small>{profile.track === 'course' ? 'Study mode' : 'Board Exam mode'}</small>
                       </div>
                     </div>
                     <button
@@ -432,7 +532,7 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
             {isRegister ? 'Already part of Pharmora?' : 'New to Pharmora?'}
           </span>
           <Link to={isRegister ? '/login' : '/register'}>
-            {isRegister ? 'Log in' : 'Create account'} <ArrowRight size={15} />
+            {isRegister ? 'Log in' : 'Create account'} <Icon name="arrow-right" size={15} />
           </Link>
         </div>
       </header>
@@ -442,7 +542,7 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
           aria-label="Your pharmacy study companion"
         >
           <span className="public-pill">
-            <Sparkles size={15} /> Your next chapter starts here
+            <Icon name="sparkles" size={15} /> Your next chapter starts here
           </span>
           <h2>
             {isRegister ? (
@@ -470,22 +570,24 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
           <div className="public-auth-mascot">
             <span className="public-auth-mascot-circle" />
             <span className="public-auth-float public-auth-float--one">
-              <BookOpen size={18} /> Make it stick.
+              <Icon name="book-open" size={18} /> Make it stick.
             </span>
-            <img src={lilo} alt="Lilo, your owl study companion" />
+            <span className="public-auth-lilo-equipped">
+              <TtsMascot size={215} variant="square" label="Dr. Hoot, your owl study companion" />
+            </span>
             <span className="public-auth-float public-auth-float--two">
-              <BrainCircuit size={18} /> One concept at a time.
+              <Icon name="brain" size={18} /> One concept at a time.
             </span>
           </div>
           <div className="public-auth-story-footer">
             <span>
-              <Check size={15} /> Your own materials
+              <Icon name="check" size={15} /> Your own materials
             </span>
             <span>
-              <Check size={15} /> Your own pace
+              <Icon name="check" size={15} /> Your own pace
             </span>
             <span>
-              <Check size={15} /> Real progress
+              <Icon name="check" size={15} /> Real progress
             </span>
           </div>
         </aside>
@@ -498,19 +600,19 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
         >
           <div className="public-auth-form-wrap">
             <Link to="/" className="public-auth-back">
-              <ArrowLeft size={15} /> Back to home
+              <Icon name="arrow-left" size={15} /> Back to home
             </Link>
             {children || <Outlet />}
             <p className="public-auth-security">
-              <ShieldCheck size={15} /> A focused space for your pharmacy
-              journey.
+              <Icon name="shield-check" size={15} /> A focused space for BS Pharmacy study
+              and PhLE review.
             </p>
           </div>
         </main>
       </div>
       <footer className="public-auth-footer">
         <span>© {new Date().getFullYear()} Pharmora AI</span>
-        <span>Made for your journey to RPh.</span>
+        <span>Built for BS Pharmacy and PhLE preparation.</span>
       </footer>
     </div>
   )

@@ -124,22 +124,23 @@ export default function DashboardPage() {
     setCoursePracticePaths({})
     ;(async () => {
       try {
+        const activeTrack = profile.track || 'board'
         const [attemptResult, dueResult, materialResult, secondaryResult, flashcardResult] = await Promise.all([
-          supabase.from('attempts').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
-          supabase.from('flashcards').select('id,last_reviewed_at', { count: 'exact' }).eq('user_id', userId).lte('next_review_at', new Date().toISOString()),
-          supabase.from('review_materials').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+          supabase.from('attempts').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('created_at', { ascending: false }).limit(500),
+          supabase.from('flashcards').select('id,last_reviewed_at', { count: 'exact' }).eq('user_id', userId).eq('study_track', activeTrack).lte('next_review_at', new Date().toISOString()),
+          supabase.from('review_materials').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('study_track', activeTrack),
           isCourse
-            ? supabase.from('user_subjects').select('*').eq('user_id', userId).order('name')
+            ? supabase.from('user_subjects').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('name')
             : supabase.from('mock_exams').select('id').eq('user_id', userId).eq('status', 'in_progress').limit(1),
-          supabase.from('flashcards').select('id,last_reviewed_at,material_id').eq('user_id', userId),
+          supabase.from('flashcards').select('id,last_reviewed_at,material_id').eq('user_id', userId).eq('study_track', activeTrack),
         ])
         const error = attemptResult.error || dueResult.error || materialResult.error || secondaryResult.error || flashcardResult.error
         if (error) throw error
         let loadedAttempts = (attemptResult.data as Attempt[]) || []
         if (isCourse) {
           const [materialsResult, practiceItemsResult] = await Promise.all([
-            supabase.from('review_materials').select('id,subject,subject_folder_id').eq('user_id', userId).order('created_at', { ascending: false }),
-            supabase.from('practice_items').select('id,material_id,type').eq('user_id', userId),
+            supabase.from('review_materials').select('id,subject,subject_folder_id').eq('user_id', userId).eq('study_track', activeTrack).order('created_at', { ascending: false }),
+            supabase.from('practice_items').select('id,material_id,type').eq('user_id', userId).eq('study_track', activeTrack),
           ])
           if (materialsResult.error) throw materialsResult.error
           if (practiceItemsResult.error) throw practiceItemsResult.error
@@ -165,7 +166,7 @@ export default function DashboardPage() {
         let firstDueSubject = ''
         if (dueResult.count) {
           const { data, error: dueSubjectError } = await supabase.from('flashcards').select('subject')
-            .eq('user_id', userId).lte('next_review_at', new Date().toISOString())
+            .eq('user_id', userId).eq('study_track', profile.track || 'board').lte('next_review_at', new Date().toISOString())
             .order('next_review_at', { ascending: true }).limit(1).maybeSingle()
           if (dueSubjectError) throw dueSubjectError
           firstDueSubject = data?.subject || ''
@@ -974,14 +975,14 @@ export default function DashboardPage() {
               {loading
                 ? 'Finding your focus…'
                 : weak.length
-                  ? 'A little extra attention.'
+                  ? 'These subjects need more practice.'
                   : attempts.length
                     ? 'Looking good so far.'
-                    : 'Every RPh journey starts somewhere.'}
+                    : 'Start with a practice session.'}
             </h3>
             <p>
               {loading
-                ? 'Your insights are on their way.'
+                ? 'Analyzing your recent practice.'
                 : weak.length
                   ? 'These PhLE modules are below your 75% target. A little focused practice can go a long way.'
                   : attempts.length

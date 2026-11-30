@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import mascotAvatar from '@/assets/mascot/lilo.png'
+import mascotAvatar from '@/assets/mascot/dr-hoot.svg'
 import bogsAvatar from '@/assets/mascot/bogs.png'
 import dannaAvatar from '@/assets/mascot/danna.jpg'
 import iyaAvatar from '@/assets/mascot/iya.jpg'
@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase'
 type Preset = { id: string; label: string; icon?: IconName; image?: string }
 
 export const PROFILE_AVATAR_PRESETS = [
-  { id: 'lilo', label: 'Lilo', image: mascotAvatar },
+  { id: 'lilo', label: 'Dr. Hoot', image: mascotAvatar },
   { id: 'wen', label: 'Wen', image: wenAvatar },
   { id: 'flask', label: 'Jen', image: bogsAvatar },
   { id: 'leaf', label: 'Bogs', image: jenAvatar },
@@ -63,7 +63,7 @@ export function ProfileAvatar({ avatarId, avatarPath, avatarBorderId, initials, 
     }
   }, [avatarPath])
 
-  const image = avatarPath ? signedUrl : preset?.image
+  const image = signedUrl || preset?.image
   return (
     <span
       className={`${className} profile-avatar-frame`}

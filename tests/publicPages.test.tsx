@@ -5,10 +5,14 @@ import LandingPage from '../src/pages/LandingPage'
 import LoginPage from '../src/pages/LoginPage'
 import RegisterPage from '../src/pages/RegisterPage'
 import { StudyPreview } from '../src/components/StudyPreview'
+import { StudyModeSwitcher } from '../src/components/StudyModeSwitcher'
 import { ToastProvider } from '../src/components/ui'
-import { PHARMACY_PROGRAM } from '../src/lib/syllabus'
 
-const auth = vi.hoisted(() => ({ user: null as { id: string } | null }))
+const auth = vi.hoisted(() => ({
+  user: null as { id: string } | null,
+  profile: null as { id: string; track: 'board' | 'course' } | null,
+  setStudyTrack: async () => undefined,
+}))
 vi.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({ ...auth, refreshProfile: vi.fn() }),
   upsertProfile: vi.fn(),
@@ -23,25 +27,25 @@ function renderPage(page: React.ReactNode, location = '/') {
 }
 
 describe('public study experience', () => {
-  it('offers both study tracks and routes new visitors to registration', () => {
+  it('promotes both study modes and routes new visitors to one account', () => {
     auth.user = null
     const html = renderPage(<LandingPage />)
-    expect(html).toContain('aria-label="Choose your study mode"')
-    expect(html).toContain('PhLE board review')
-    expect(html).toContain('BS Pharmacy courses')
-    expect(html).toContain('href="/register?track=board"')
-    expect(html).toContain('href="/register?track=course"')
+    expect(html).toContain('Study mode')
+    expect(html).toContain('Board Exam mode')
+    expect(html).toContain('Prepare across all six PhLE modules.')
+    expect(html).toContain('href="/register"')
+    expect(html).not.toMatch(/href="\/register\?track=/)
     expect(html).toContain('href="/login"')
     expect(html).toContain('aria-controls="public-mobile-nav"')
   })
 
-  it('shows all six existing pharmacy modules without inventing subjects', () => {
+  it('shows the six PRC-weighted PhLE modules', () => {
     const html = renderPage(<LandingPage />)
-    for (const subject of PHARMACY_PROGRAM.subjectDetails) {
-      // React escapes ampersands and apostrophes in rendered copy.
-      expect(html).toContain(subject.name.replaceAll('&', '&amp;'))
-    }
-    expect((html.match(/class="public-subject-card"/g) || []).length).toBe(6)
+    expect((html.match(/class="public-board-module"/g) || [])).toHaveLength(6)
+    expect(html).toContain('Pharmaceutical Chemistry')
+    expect(html).toContain('Quality Assurance/Quality Control')
+    expect(html).toContain('20%')
+    expect((html.match(/>17\.5%<\/strong>/g) || [])).toHaveLength(2)
   })
 
   it('takes signed-in students back to their workspace', () => {
@@ -49,19 +53,18 @@ describe('public study experience', () => {
     const html = renderPage(<LandingPage />)
     expect(html).toContain('Go to my workspace')
     expect(html).toContain('href="/dashboard"')
-    expect(html).not.toContain('href="/register?track=board"')
+    expect(html).not.toContain('Create account')
     auth.user = null
   })
 
-  it('labels the interactive preview as an example, not real student progress', () => {
+  it('shows a course-mode example, not real student progress', () => {
     const html = renderToStaticMarkup(<StudyPreview />)
     expect(html).toContain('Example preview')
     expect(html).toContain('Sample question')
     expect(html).toContain('aria-live="polite"')
     expect((html.match(/aria-pressed="false"/g) || []).length).toBe(3)
-    const course = renderToStaticMarkup(<StudyPreview track="course" />)
-    expect(course).toContain('Make today a good study day')
-    expect(course).not.toContain('A little closer to exam-ready')
+    expect(html).toContain('Study mode progress')
+    expect(html).not.toContain('PhLE')
   })
 })
 
@@ -76,29 +79,21 @@ describe('account forms', () => {
     expect(html).toContain('type="submit"')
   })
 
-  it('preserves a course-mode selection from the landing page', () => {
-    const html = renderPage(<RegisterPage />, '/register?track=course')
-    expect(html).toMatch(
-      /<input(?=[^>]*value="course")(?=[^>]*checked="")[^>]*>/
-    )
-    expect(html).not.toMatch(
-      /<input(?=[^>]*value="board")(?=[^>]*checked="")[^>]*>/
-    )
-    expect(html).toContain('Organize your own subjects')
+  it('creates one account without selecting a study mode during registration', () => {
+    const html = renderPage(<RegisterPage />, '/register')
+    expect(html).not.toContain('How are you preparing?')
+    expect(html).not.toContain('value="course"')
+    expect(html).not.toContain('value="board"')
     expect(html).toContain('autoComplete="new-password"')
     expect(html).toContain('minLength="6"')
   })
 
-  it('defaults to board review when a track is missing or unrecognized', () => {
-    for (const path of ['/register', '/register?track=unknown']) {
-      const html = renderPage(<RegisterPage />, path)
-      expect(html).toMatch(
-        /<input(?=[^>]*value="board")(?=[^>]*checked="")[^>]*>/
-      )
-      expect(html).not.toMatch(
-        /<input(?=[^>]*value="course")(?=[^>]*checked="")[^>]*>/
-      )
-      expect(html).toContain('Review across all 6 PhLE modules')
-    }
+  it('lets an existing account select either mode in the workspace', () => {
+    auth.profile = { id: 'test-student', track: 'course' }
+    const html = renderPage(<StudyModeSwitcher />)
+    expect(html).toContain('Current mode')
+    expect(html).toMatch(/<option value="course" selected="">Study mode<\/option>/)
+    expect(html).toContain('<option value="board">Board Exam mode</option>')
+    auth.profile = null
   })
 })
