@@ -1,0 +1,178 @@
+[
+  {
+    "q": "Which receptor does Albuterol primarily target?",
+    "options": [
+      "Beta-2",
+      "Alpha-1",
+      "Muscarinic"
+    ],
+    "answer": 0,
+    "pearl": "Albuterol is a short-acting Beta-2 adrenergic agonist (SABA) causing bronchodilation.",
+    "rewardKey": "builtin-1"
+  },
+  {
+    "q": "What is the specific antidote for Acetaminophen overdose?",
+    "options": [
+      "N-Acetylcysteine",
+      "Naloxone",
+      "Flumazenil"
+    ],
+    "answer": 0,
+    "pearl": "N-Acetylcysteine (NAC) replenishes hepatic glutathione to detoxify NAPQI.",
+    "rewardKey": "builtin-2"
+  },
+  {
+    "q": "Which drug class does Lisinopril belong to?",
+    "options": [
+      "ACE Inhibitor",
+      "ARB",
+      "Beta Blocker"
+    ],
+    "answer": 0,
+    "pearl": "Lisinopril inhibits Angiotensin-Converting Enzyme; watch for dry cough & hyperkalemia.",
+    "rewardKey": "builtin-3"
+  },
+  {
+    "q": "Warfarin inhibits synthesis of clotting factors dependent on:",
+    "options": [
+      "Vitamin K",
+      "Vitamin B12",
+      "Calcium"
+    ],
+    "answer": 0,
+    "pearl": "Warfarin inhibits VKORC1, reducing active Vitamin K for Factors II, VII, IX, and X.",
+    "rewardKey": "builtin-4"
+  },
+  {
+    "q": "First-line emergency treatment for acute anaphylaxis?",
+    "options": [
+      "IM Epinephrine",
+      "IV Diphenhydramine",
+      "Oral Prednisone"
+    ],
+    "answer": 0,
+    "pearl": "Intramuscular Epinephrine (anterolateral thigh) reverses airway edema & hypotension.",
+    "rewardKey": "builtin-5"
+  },
+  {
+    "q": "Which statin can be taken at any time of day due to long half-life?",
+    "options": [
+      "Atorvastatin",
+      "Simvastatin",
+      "Lovastatin"
+    ],
+    "answer": 0,
+    "pearl": "Atorvastatin and Rosuvastatin have long half-lives; shorter-acting statins are dosed in the evening.",
+    "rewardKey": "builtin-6"
+  },
+  {
+    "q": "What electrolyte abnormality is a classic side effect of Furosemide?",
+    "options": [
+      "Hypokalemia",
+      "Hyperkalemia",
+      "Hypermagnesemia"
+    ],
+    "answer": 0,
+    "pearl": "Loop diuretics inhibit Na+/K+/2Cl- cotransporters in the Loop of Henle, wasting K+.",
+    "rewardKey": "builtin-7"
+  },
+  {
+    "q": "Which antibiotic carries a black box warning for tendon rupture?",
+    "options": [
+      "Ciprofloxacin",
+      "Amoxicillin",
+      "Azithromycin"
+    ],
+    "answer": 0,
+    "pearl": "Fluoroquinolones (e.g., Ciprofloxacin, Levofloxacin) carry risks of tendinitis and tendon rupture.",
+    "rewardKey": "builtin-8"
+  },
+  {
+    "q": "Metformin is contraindicated in severe renal impairment due to risk of:",
+    "options": [
+      "Lactic Acidosis",
+      "Hypoglycemia",
+      "Pancreatitis"
+    ],
+    "answer": 0,
+    "pearl": "Metformin is renally cleared; eGFR < 30 mL/min/1.73m² is a contraindication.",
+    "rewardKey": "builtin-9"
+  },
+  {
+    "q": "Which medication reverses opioid-induced respiratory depression?",
+    "options": [
+      "Naloxone",
+      "Protamine",
+      "Atropine"
+    ],
+    "answer": 0,
+    "pearl": "Naloxone is a competitive mu-opioid receptor antagonist.",
+    "rewardKey": "builtin-10"
+  },
+  {
+    "q": "Omeprazole reduces gastric acid secretion by inhibiting:",
+    "options": [
+      "H+/K+ ATPase",
+      "H2 Receptors",
+      "M3 Receptors"
+    ],
+    "answer": 0,
+    "pearl": "Proton pump inhibitors (PPIs) irreversibly block the gastric parietal cell H+/K+ ATPase.",
+    "rewardKey": "builtin-11"
+  },
+  {
+    "q": "Which insulin has NO pronounced peak and lasts ~24 hours?",
+    "options": [
+      "Insulin Glargine",
+      "Insulin Lispro",
+      "Regular Insulin"
+    ],
+    "answer": 0,
+    "pearl": "Insulin Glargine (Lantus) is a long-acting basal insulin analog with a flat profile.",
+    "rewardKey": "builtin-12"
+  },
+  {
+    "q": "Target INR therapeutic range for most patients on Warfarin (e.g., AFib)?",
+    "options": [
+      "2.0 – 3.0",
+      "1.0 – 1.5",
+      "4.0 – 5.0"
+    ],
+    "answer": 0,
+    "pearl": "Standard target INR is 2.0–3.0 (mechanical mitral valves typically require 2.5–3.5).",
+    "rewardKey": "builtin-13"
+  },
+  {
+    "q": "Which antiplatelet agent irreversibly inhibits COX-1?",
+    "options": [
+      "Aspirin",
+      "Clopidogrel",
+      "Ticagrelor"
+    ],
+    "answer": 0,
+    "pearl": "Aspirin acetylates platelet COX-1, blocking Thromboxane A2 synthesis for the platelet's lifespan.",
+    "rewardKey": "builtin-14"
+  },
+  {
+    "q": "Digoxin toxicity risk increases significantly in the presence of:",
+    "options": [
+      "Hypokalemia",
+      "Hypernatremia",
+      "Hyperglycemia"
+    ],
+    "answer": 0,
+    "pearl": "Low serum K+ allows Digoxin to bind more avidly to Na+/K+-ATPase, precipitating toxicity.",
+    "rewardKey": "builtin-15"
+  },
+  {
+    "q": "Which medication is used to reverse Unfractionated Heparin?",
+    "options": [
+      "Protamine Sulfate",
+      "Vitamin K",
+      "Idarucizumab"
+    ],
+    "answer": 0,
+    "pearl": "Positively charged Protamine binds negatively charged Heparin to form an inactive complex.",
+    "rewardKey": "builtin-16"
+  }
+]

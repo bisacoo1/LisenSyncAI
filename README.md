@@ -205,6 +205,21 @@ Rx Runner is a 3D arcade study game:
 - Toggleable sound effects
 - An MCQ material or subject must be available to start the run
 
+### Rx Runner leaderboard rewards
+
+Rx Runner keeps its **arcade score** separate from **leaderboard points**:
+
+- **+10 leaderboard points** per server-verified correct answer.
+- **+5 bonus points** on every third consecutive eligible correct answer (3, 6, 9, …).
+- Built-in questions and unchanged saved MCQs are eligible. The server snapshots the answer key at the start of the run and checks the displayed question and shuffled lane texts.
+- Each question counts only once per run, including an initial wrong attempt. Wrong, repeated, edited/unverifiable, or local-only custom questions reset the reward streak and award no leaderboard points. Obstacle collisions affect the arcade streak, not the answer-only reward streak.
+- Stars, distance, dodging, speed, and arcade multipliers never become leaderboard points.
+- Awards are written to the existing leaderboard ledger as answers are confirmed, so they contribute to both weekly and monthly standings without changing level XP or practice-set bonuses.
+
+Apply **`supabase/migrations/202612010002_rx_runner_leaderboard.sql`** before deploying. This adds private runner sessions, answer-event records, a canonical built-in question bank, and authenticated RPCs. Existing ledger rows and practice scoring are preserved. Network retries reuse the same event ID; the server locks the run, deduplicates events and questions, and awards answer/streak ledger entries atomically. New runs close older sessions for the same learner; abandoned sessions expire after two hours.
+
+The HUD and run summary show only server-confirmed totals and distinguish saving/saved/unavailable states. Gameplay continues if rewards cannot connect; points are never estimated from arcade score. Pending requests are finished in order before a restart creates the next server session. Keep the page open while rewards are saving. This verifies submitted answers, not physical gameplay or resistance to a modified client; it is not a full anti-cheat system.
+
 ### Search study decks
 
 Use **Search study decks** in My Reviewers to find decks by title, filename, academic subject, or subject-folder name. Search includes decks inside folders, updates as you type, and shows the folder alongside each matching deck. Multiple search words can match across these fields. Open a result to choose its study mode; the query is retained when returning to the library. **Clear search** restores the normal library view. Pending-deletion reviewers and folders are excluded from results.

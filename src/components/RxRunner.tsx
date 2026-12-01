@@ -1,4 +1,6 @@
 // @ts-nocheck  — the game engine below is the original Three.js code, kept as-is.
+import RX_RUNNER_BUILTIN_QUESTIONS from "@/data/rxRunnerQuestions.json";
+import { RunnerRewards } from "@/lib/runnerRewards";
 import React, { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
@@ -1693,6 +1695,27 @@ const GAME_CSS = `
     .animate-pop {
       animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+    #hud > div:last-child { min-width: 0; }
+    .runner-leaderboard-pill {
+      width: 180px;
+      max-width: 100%;
+      text-align: right;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    #start-modal .runner-reward-rules {
+      color: #45596c;
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 16px 0;
+    }
+    .runner-leaderboard-results { margin: 0 0 16px; padding: 12px; border-radius: 12px; background: #edf7f5; }
+    .runner-leaderboard-results p { margin: 4px 0; font-size: 13px; line-height: 1.5; }
+    #runner-reward-status { color: #45596c; font-size: 12px; }
     /* Allow scrolling inside modals */
     .scrollable-area {
       touch-action: pan-y;
@@ -1729,8 +1752,12 @@ const GAME_MARKUP = `<!-- 3D WebGL Canvas -->
         <!-- Score Counter -->
         <div class="hud-pill px-4 py-2 rounded-2xl flex items-center gap-2">
           <span class="font-game font-bold text-white text-base sm:text-lg tracking-wide" id="score-display">0</span>
-          <span class="text-xs font-semibold text-cyan-300 uppercase tracking-wider">Pts</span>
+          <span class="text-xs font-semibold text-cyan-300 uppercase tracking-wider">Arcade</span>
         </div>
+      </div>
+
+      <div class="runner-leaderboard-pill" aria-label="Confirmed leaderboard points and answer streak">
+        Leaderboard: <strong id="runner-leaderboard-total">0</strong> pts · Answer streak: <strong id="runner-answer-streak">0</strong>
       </div>
 
       <!-- Action Icon Buttons (Pause, Restart, Sound) -->
@@ -1842,6 +1869,7 @@ const GAME_MARKUP = `<!-- 3D WebGL Canvas -->
           <p id="runner-upload-status" class="start-upload-status" role="status" aria-live="polite" aria-atomic="true"></p>
         </section>
 
+        <p class="runner-reward-rules">Leaderboard: +10 per correct answer, plus +5 every 3 consecutive correct answers. Built-in and unchanged saved questions count once per run. Wrong, repeated, or local-only questions reset the reward streak. Arcade score is separate. A connection is required.</p>
         <button onclick="startGame()" type="button">Start run</button>
 
         <button onclick="openDeckModal()" type="button">
@@ -1890,7 +1918,7 @@ const GAME_MARKUP = `<!-- 3D WebGL Canvas -->
 
         <div class="gameover-stats" role="group" aria-label="Run results">
           <div class="gameover-stat">
-            <span class="gameover-stat-label">Score</span>
+            <span class="gameover-stat-label">Arcade score</span>
             <strong id="stat-score" class="gameover-stat-value">0</strong>
           </div>
           <div class="gameover-stat">
@@ -1905,6 +1933,12 @@ const GAME_MARKUP = `<!-- 3D WebGL Canvas -->
             <span class="gameover-stat-label">Best streak</span>
             <strong id="stat-streak" class="gameover-stat-value">0</strong>
           </div>
+        </div>
+
+        <div class="runner-leaderboard-results" role="group" aria-label="Confirmed leaderboard rewards">
+          <p>Leaderboard points: <strong id="stat-leaderboard">0</strong></p>
+          <p>Included streak bonus: <strong id="stat-leaderboard-bonus">0</strong> pts</p>
+          <p id="runner-reward-status" role="status" aria-live="polite">Leaderboard rewards connect when the run starts.</p>
         </div>
 
         <div class="gameover-actions">
@@ -2038,104 +2072,7 @@ function initGame(
      * 1. PHARMACY QUESTION BANK & DECK MANAGEMENT
      * =========================================================================
      */
-    const DEFAULT_PHARMACY_QUESTIONS = [
-      {
-        q: "Which receptor does Albuterol primarily target?",
-        options: ["Beta-2", "Alpha-1", "Muscarinic"],
-        answer: 0,
-        pearl: "Albuterol is a short-acting Beta-2 adrenergic agonist (SABA) causing bronchodilation."
-      },
-      {
-        q: "What is the specific antidote for Acetaminophen overdose?",
-        options: ["N-Acetylcysteine", "Naloxone", "Flumazenil"],
-        answer: 0,
-        pearl: "N-Acetylcysteine (NAC) replenishes hepatic glutathione to detoxify NAPQI."
-      },
-      {
-        q: "Which drug class does Lisinopril belong to?",
-        options: ["ACE Inhibitor", "ARB", "Beta Blocker"],
-        answer: 0,
-        pearl: "Lisinopril inhibits Angiotensin-Converting Enzyme; watch for dry cough & hyperkalemia."
-      },
-      {
-        q: "Warfarin inhibits synthesis of clotting factors dependent on:",
-        options: ["Vitamin K", "Vitamin B12", "Calcium"],
-        answer: 0,
-        pearl: "Warfarin inhibits VKORC1, reducing active Vitamin K for Factors II, VII, IX, and X."
-      },
-      {
-        q: "First-line emergency treatment for acute anaphylaxis?",
-        options: ["IM Epinephrine", "IV Diphenhydramine", "Oral Prednisone"],
-        answer: 0,
-        pearl: "Intramuscular Epinephrine (anterolateral thigh) reverses airway edema & hypotension."
-      },
-      {
-        q: "Which statin can be taken at any time of day due to long half-life?",
-        options: ["Atorvastatin", "Simvastatin", "Lovastatin"],
-        answer: 0,
-        pearl: "Atorvastatin and Rosuvastatin have long half-lives; shorter-acting statins are dosed in the evening."
-      },
-      {
-        q: "What electrolyte abnormality is a classic side effect of Furosemide?",
-        options: ["Hypokalemia", "Hyperkalemia", "Hypermagnesemia"],
-        answer: 0,
-        pearl: "Loop diuretics inhibit Na+/K+/2Cl- cotransporters in the Loop of Henle, wasting K+."
-      },
-      {
-        q: "Which antibiotic carries a black box warning for tendon rupture?",
-        options: ["Ciprofloxacin", "Amoxicillin", "Azithromycin"],
-        answer: 0,
-        pearl: "Fluoroquinolones (e.g., Ciprofloxacin, Levofloxacin) carry risks of tendinitis and tendon rupture."
-      },
-      {
-        q: "Metformin is contraindicated in severe renal impairment due to risk of:",
-        options: ["Lactic Acidosis", "Hypoglycemia", "Pancreatitis"],
-        answer: 0,
-        pearl: "Metformin is renally cleared; eGFR < 30 mL/min/1.73m² is a contraindication."
-      },
-      {
-        q: "Which medication reverses opioid-induced respiratory depression?",
-        options: ["Naloxone", "Protamine", "Atropine"],
-        answer: 0,
-        pearl: "Naloxone is a competitive mu-opioid receptor antagonist."
-      },
-      {
-        q: "Omeprazole reduces gastric acid secretion by inhibiting:",
-        options: ["H+/K+ ATPase", "H2 Receptors", "M3 Receptors"],
-        answer: 0,
-        pearl: "Proton pump inhibitors (PPIs) irreversibly block the gastric parietal cell H+/K+ ATPase."
-      },
-      {
-        q: "Which insulin has NO pronounced peak and lasts ~24 hours?",
-        options: ["Insulin Glargine", "Insulin Lispro", "Regular Insulin"],
-        answer: 0,
-        pearl: "Insulin Glargine (Lantus) is a long-acting basal insulin analog with a flat profile."
-      },
-      {
-        q: "Target INR therapeutic range for most patients on Warfarin (e.g., AFib)?",
-        options: ["2.0 – 3.0", "1.0 – 1.5", "4.0 – 5.0"],
-        answer: 0,
-        pearl: "Standard target INR is 2.0–3.0 (mechanical mitral valves typically require 2.5–3.5)."
-      },
-      {
-        q: "Which antiplatelet agent irreversibly inhibits COX-1?",
-        options: ["Aspirin", "Clopidogrel", "Ticagrelor"],
-        answer: 0,
-        pearl: "Aspirin acetylates platelet COX-1, blocking Thromboxane A2 synthesis for the platelet's lifespan."
-      },
-      {
-        q: "Digoxin toxicity risk increases significantly in the presence of:",
-        options: ["Hypokalemia", "Hypernatremia", "Hyperglycemia"],
-        answer: 0,
-        pearl: "Low serum K+ allows Digoxin to bind more avidly to Na+/K+-ATPase, precipitating toxicity."
-      },
-      {
-        q: "Which medication is used to reverse Unfractionated Heparin?",
-        options: ["Protamine Sulfate", "Vitamin K", "Idarucizumab"],
-        answer: 0,
-        pearl: "Positively charged Protamine binds negatively charged Heparin to form an inactive complex."
-      }
-    ];
+    const DEFAULT_PHARMACY_QUESTIONS = RX_RUNNER_BUILTIN_QUESTIONS;
 
     const DEFAULT_SOURCE = "__rx_runner_builtin__";
     const ALL_SUBJECT_QUESTIONS = "__all__";
@@ -3105,6 +3042,46 @@ function initGame(
       }
     }
 
+    let leaderboardRewards = null;
+    let rewardGeneration = 0;
+    const originalCleanup = ctl.cleanup;
+    ctl.cleanup = () => {
+      void leaderboardRewards?.finish();
+      originalCleanup();
+    };
+
+    function beginLeaderboardRun() {
+      const previous = leaderboardRewards?.finish();
+      const generation = ++rewardGeneration;
+      leaderboardRewards = new RunnerRewards(
+        (name, args) => supabase.rpc(name, args),
+        questionDeck,
+        (state) => {
+          if (ctl.stopped || generation !== rewardGeneration) return;
+          const values = {
+            'runner-leaderboard-total': String(state.total),
+            'stat-leaderboard': String(state.total),
+            'stat-leaderboard-bonus': String(state.bonus),
+            'runner-answer-streak': String(state.streak),
+          };
+          for (const [id, value] of Object.entries(values)) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = value;
+          }
+          const status = document.getElementById('runner-reward-status');
+          if (status) {
+            status.textContent = state.status === 'unavailable'
+              ? 'Rewards could not be confirmed. Some points may already be saved. Check your connection; if this persists, ask the administrator to apply the Rx Runner rewards migration. Arcade play still works.'
+              : state.status === 'connecting' ? 'Connecting to leaderboard…'
+              : state.status === 'saving' ? 'Saving leaderboard points… Keep this page open.'
+              : state.status === 'saved' ? 'Leaderboard points saved. Includes the answer-streak bonus shown above.'
+              : 'Leaderboard rewards connected. Confirmed points only.';
+          }
+        },
+        previous,
+      );
+    }
+
     /**
      * =========================================================================
      * 6. GAME STATE, CONTROLS & CORE LOOP
@@ -3223,6 +3200,8 @@ function initGame(
         showFeedback('No questions in this subject', 'Generate questions from a document or choose another subject.', 'error');
         return;
       }
+      if (gameState.status === 'playing') return;
+      beginLeaderboardRun();
       AudioEngine.init();
       clearWorldObjects();
 
@@ -3287,6 +3266,7 @@ function initGame(
     }
 
     function resetToMenu() {
+      void leaderboardRewards?.finish();
       gameState.status = 'menu';
       gameState.questionTimer = 0;
       updateQuestionTimer(0);
@@ -3297,6 +3277,7 @@ function initGame(
     }
 
     function triggerGameOver() {
+      void leaderboardRewards?.finish();
       gameState.status = 'gameover';
       gameState.questionTimer = 0;
       updateQuestionTimer(0);
@@ -4037,6 +4018,9 @@ function initGame(
               obj.passed = true;
               gameState.questionsAnswered++;
               const chosenLane = gameState.currentLane;
+              // Send the actual shuffled lane texts, not the reordered answer
+              // index. Only the server determines leaderboard correctness.
+              void leaderboardRewards?.record(obj.questionData, obj.shuffledOptions, chosenLane);
 
               if (chosenLane === obj.correctLane) {
                 // Correct Answer!
@@ -4051,7 +4035,7 @@ function initGame(
                 obj.laneMeshes[chosenLane].material.opacity = 0.45;
                 AudioEngine.correct();
                 spawnBurstParticles(LANES[chosenLane], 1.6, 0, 0x10b981);
-                showFeedback(`Correct! +${bonus} Pts`, obj.questionData.pearl, 'success');
+                showFeedback(`Correct! +${bonus} arcade points`, obj.questionData.pearl, 'success');
                 updateHUD();
               } else {
                 // Wrong Answer
