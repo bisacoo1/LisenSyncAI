@@ -116,17 +116,23 @@ export default function StudyToolsPage() {
       contraindications: rx.contraindications.split(',').map(value => value.trim()).filter(Boolean),
     }))
   }
+  function readRevalidaPrompt(prompt: string) {
+    stopMascotVoice()
+    void readQuestionAloud(prompt).catch(error => {
+      addToast({ type: 'error', title: 'Dr. Hoot could not speak', message: error instanceof Error ? error.message : 'Speech playback failed.' })
+    })
+  }
   function startRevalida() {
     setSeconds(120)
     setRevalidaRunning(true)
     const prompt = `For ${revalidaTopic}, explain the main principle and why it matters in practice.`
     setRevalidaPrompt(prompt)
-    void readQuestionAloud(prompt)
+    readRevalidaPrompt(prompt)
   }
   function askWhy() {
     const prompt = `Why is that principle important for ${revalidaTopic}? Give one Philippine pharmacy example.`
     setRevalidaPrompt(prompt)
-    void readQuestionAloud(prompt)
+    readRevalidaPrompt(prompt)
   }
   async function createBlock(event: FormEvent) {
     event.preventDefault()

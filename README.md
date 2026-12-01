@@ -276,10 +276,14 @@ The app also has a production service worker that caches the app shell and visit
 - AI-rationales in practice sessions
 - Saved study hints
 - Text-to-speech for questions, hints, rationales, oral revalida, and game checkpoints
-- Piper-based mascot voice support with browser-speech fallback
+- Native browser text-to-speech, preferring Microsoft Mark (including Mark Desktop) when installed
 - Speech loading, speaking, and mute controls
 
-AI speech and generation require appropriate browser support and valid Gemini configuration where Gemini is used.
+Speech uses the browser's installed voices and does not require Gemini, a Piper model download, or ONNX/WASM initialization. AI content generation still requires valid Gemini configuration where Gemini is used.
+
+**Demo setup:** Use Microsoft Edge or Chrome on a Windows device with **Microsoft Mark** available in its English speech voices. The app prefers local Mark/Mark Desktop, then an available Mark voice, then a local English voice. It cannot install Mark or force that voice on macOS, Android, iOS, or a browser that does not expose it. Install the voice through the operating system if needed, restart the browser, and test **Read aloud** once before the demo. Click a speech control if the browser blocks automatic audio.
+
+Speech starts without application-side audio generation. If the browser initially reports no voices, discovery waits at most 250 ms before using its default English voice; Mark is selected on later reads once exposed. Actual first-sound latency still depends on the browser/device and installed voice. Speech is queued, cancellable through stop/mute, and reports unsupported or blocked playback instead of silently downloading a model. Warmup/prefetch only requests the browser voice list; it never speaks a sample or downloads audio. Unavailable local voices may cause the browser to use a network voice, so offline behavior depends on the installed voice.
 
 ### Friends and group study
 
@@ -372,7 +376,7 @@ Workspace routes require authentication. Public routes exclude authenticated use
 - Supabase Storage
 - Supabase RPC and row-level security
 - Gemini API for reviewer generation and study assistance
-- Piper TTS web worker with browser speech fallback
+- Browser Speech Synthesis API with Microsoft Mark preference and English voice fallback
 - Three.js for the 3D Rx Runner game
 - Vitest and TypeScript test suites
 - Lets Icons SVG icon set
@@ -444,7 +448,6 @@ src/
   hooks/       Reusable React hooks
   lib/         Supabase, AI, analytics, SRS, storage, and study helpers
   pages/       Route-level application screens
-  workers/     Browser TTS worker
   types/       Shared TypeScript types
 public/
   manifest.webmanifest
