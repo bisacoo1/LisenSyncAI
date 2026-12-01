@@ -205,6 +205,16 @@ Rx Runner is a 3D arcade study game:
 - Toggleable sound effects
 - An MCQ material or subject must be available to start the run
 
+### Search study decks
+
+Use **Search study decks** in My Reviewers to find decks by title, filename, academic subject, or subject-folder name. Search includes decks inside folders, updates as you type, and shows the folder alongside each matching deck. Multiple search words can match across these fields. Open a result to choose its study mode; the query is retained when returning to the library. **Clear search** restores the normal library view. Pending-deletion reviewers and folders are excluded from results.
+
+### Download reviewers for offline use
+
+In **My Reviewers**, choose **Download for offline** beside **Add subject** and **Upload materials**. Search across reviewer titles, files, and subjects, then download individual reviewers. The picker includes decks inside subject folders and text-only reviewers. Saved reviewers show **Available offline** and an **Update copy** action for refreshing changed content.
+
+This uses the existing device-local offline cache: it saves the original file when available, extracted text, flashcards, and practice questions in this browser—not a file in the Downloads folder. Use **Open offline review** to access saved content. Downloads require a connection, and clearing browser site data removes saved copies. Downloads run one at a time, with progress and retryable error messages.
+
 ### Study tools
 
 The Study Tools workspace contains:
