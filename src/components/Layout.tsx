@@ -573,7 +573,7 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
               <Icon name="book-open" size={18} /> Make it stick.
             </span>
             <span className="public-auth-lilo-equipped">
-              <TtsMascot size={215} variant="square" label="Dr. Hoot, your owl study companion" />
+              <TtsMascot size={176} variant="square" label="Dr. Hoot, your owl study companion" />
             </span>
             <span className="public-auth-float public-auth-float--two">
               <Icon name="brain" size={18} /> One concept at a time.
