@@ -71,6 +71,20 @@ export interface UserSubject {
   created_at?: string
 }
 
+export interface SourceSection {
+  id: string
+  label: string
+  text: string
+  page?: number
+}
+
+export interface SourceCitation {
+  sectionId: string
+  label: string
+  quote: string
+  page?: number
+}
+
 export interface ReviewMaterial {
   id: string
   user_id: string
@@ -84,6 +98,7 @@ export interface ReviewMaterial {
   mime_type: string | null
   file_size: number | null
   extracted_text: string | null
+  source_sections?: SourceSection[] | null
   created_at: string
 }
 
@@ -138,6 +153,7 @@ export interface CalculationAnswer {
 }
 
 export interface PracticeItem {
+  source_citations?: SourceCitation[] | null
   id: string
   user_id?: string
   material_id: string | null

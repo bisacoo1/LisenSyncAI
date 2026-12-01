@@ -3643,6 +3643,7 @@ function initGame(
           question: item.question,
           answer: item.answer,
           rationale: item.rationale,
+          source_citations: item.source_citations || [],
         }));
         const { data: savedItems, error: practiceItemsError } = await supabase
           .from("practice_items")
