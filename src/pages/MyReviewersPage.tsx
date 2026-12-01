@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { groupReviewersByFolder, type ReviewerFolder } from '@/lib/reviewerFolders'
 import { ProfileAvatar } from '@/components/ProfileAvatar'
 import { removeReviewFile } from '@/lib/storage'
+import { downloadReviewerOffline, listOfflineReviewers } from '@/lib/offline'
 import StudyDeckEditorModal from '@/components/StudyDeckEditorModal'
 import type { FriendConnection } from '@/lib/social'
 import type { ReviewMaterial, UserSubject } from '@/types'
@@ -95,6 +96,8 @@ export default function MyReviewersPage() {
   const [moveTarget, setMoveTarget] = useState<ReviewerEntry | null>(null)
   const [moveFolderId, setMoveFolderId] = useState('')
   const [movingReviewer, setMovingReviewer] = useState(false)
+  const [offlineMaterialIds, setOfflineMaterialIds] = useState<Set<string>>(() => new Set())
+  const [offlineDownloadingId, setOfflineDownloadingId] = useState<string | null>(null)
   const folderDeletionTimers = useRef(new Map<string, number>())
   const reviewerDeletionTimers = useRef(new Map<string, number>())
   const isMounted = useRef(false)
@@ -165,6 +168,52 @@ export default function MyReviewersPage() {
     void loadReviewers()
     return () => { cancelled = true }
   }, [profile?.id, retry])
+
+  useEffect(() => {
+    if (reviewers.length === 0) {
+      setOfflineMaterialIds(new Set())
+      return
+    }
+    let active = true
+    void (async () => {
+      try {
+        const offlineMetas = await listOfflineReviewers()
+        if (!active) return
+        const ids = new Set<string>()
+        for (const entry of reviewers) {
+          if (offlineMetas.some(meta => meta.id === entry.material.id)) ids.add(entry.material.id)
+        }
+        setOfflineMaterialIds(ids)
+      } catch {
+        // Offline status is best-effort; a failure here just leaves the
+        // download button in its default state.
+      }
+    })()
+    return () => { active = false }
+  }, [reviewers])
+
+  async function downloadForOffline(entry: ReviewerEntry) {
+    const material = entry.material
+    setOfflineDownloadingId(material.id)
+    try {
+      const meta = await downloadReviewerOffline(material)
+      setOfflineMaterialIds(prev => new Set(prev).add(meta.id))
+      addToast({
+        type: 'success',
+        title: 'Saved for offline',
+        message: `${meta.title} can now be reviewed without a connection.`,
+        action: { label: 'Open offline', onClick: () => navigate('/offline') },
+      })
+    } catch (downloadError) {
+      addToast({
+        type: 'error',
+        title: 'Could not save for offline',
+        message: getErrorMessage(downloadError),
+      })
+    } finally {
+      setOfflineDownloadingId(null)
+    }
+  }
 
   useEffect(() => {
     if (!shareTarget) return
@@ -629,6 +678,16 @@ export default function MyReviewersPage() {
                   title={!modeCount ? 'Generate at least one study set before sharing this reviewer.' : undefined}
                   aria-label={`Share reviewer ${entry.material.title}`}
                   onClick={() => setShareTarget({ title: entry.material.title, materialIds: [entry.material.id] })}
+                />
+                <Button
+                  variant={offlineMaterialIds.has(entry.material.id) ? 'secondary' : 'outline'}
+                  size="icon"
+                  leftIcon={offlineMaterialIds.has(entry.material.id) ? 'check' : 'download'}
+                  loading={offlineDownloadingId === entry.material.id}
+                  disabled={offlineMaterialIds.has(entry.material.id)}
+                  title={offlineMaterialIds.has(entry.material.id) ? 'Available offline' : 'Save for offline review'}
+                  aria-label={offlineMaterialIds.has(entry.material.id) ? `${entry.material.title} is available offline` : `Download ${entry.material.title} for offline`}
+                  onClick={() => downloadForOffline(entry)}
                 />
                 <Button
                   variant="outline"

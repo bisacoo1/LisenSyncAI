@@ -11,6 +11,7 @@ const navItems: { path: string; label: string; icon: IconName }[] = [
   { path: '/mock', label: 'Mock exam', icon: 'mock' },
   { path: '/game', label: 'Game mode', icon: 'zap' },
   { path: '/study-tools', label: 'Study tools', icon: 'calculator' },
+  { path: '/offline', label: 'Offline', icon: 'download' },
   { path: '/leaderboard', label: 'Leaderboards', icon: 'podium' },
   { path: '/friends', label: 'Friends', icon: 'users' },
   { path: '/achievements', label: 'Achievements', icon: 'trophy' },
