@@ -23,6 +23,8 @@ export interface SrsState {
   ease_factor?: number | null
   interval_minutes?: number | null
   repetitions?: number | null
+  next_review_at?: string | null
+  last_reviewed_at?: string | null
 }
 
 export interface SrsSchedule {
@@ -35,7 +37,10 @@ export interface SrsSchedule {
 }
 
 export function isCardDue(card: SrsState, now = new Date()): boolean {
-  const next = (card as { next_review_at?: string | null }).next_review_at
+  // Unseen cards are new, not due for a repeat review. A failed review can
+  // reset repetitions to zero, so last_reviewed_at is the source of truth.
+  if (!card.last_reviewed_at) return false
+  const next = card.next_review_at
   if (!next) return true
   return new Date(next).getTime() <= now.getTime()
 }

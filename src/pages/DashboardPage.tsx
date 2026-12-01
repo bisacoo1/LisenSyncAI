@@ -78,6 +78,8 @@ export default function DashboardPage() {
   const program = profile ? getProgram(profile.board_program) : null
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [dueCards, setDueCards] = useState(0)
+  const [newCards, setNewCards] = useState(0)
+  const [newSubject, setNewSubject] = useState('')
   const [totalFlashcards, setTotalFlashcards] = useState(0)
   const [flashcardsCompletedToday, setFlashcardsCompletedToday] = useState(0)
   const [dueSubject, setDueSubject] = useState('')
@@ -125,16 +127,17 @@ export default function DashboardPage() {
     ;(async () => {
       try {
         const activeTrack = profile.track || 'board'
-        const [attemptResult, dueResult, materialResult, secondaryResult, flashcardResult] = await Promise.all([
+        const [attemptResult, dueResult, materialResult, secondaryResult, flashcardResult, newResult] = await Promise.all([
           supabase.from('attempts').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('created_at', { ascending: false }).limit(500),
-          supabase.from('flashcards').select('id,last_reviewed_at', { count: 'exact' }).eq('user_id', userId).eq('study_track', activeTrack).lte('next_review_at', new Date().toISOString()),
+          supabase.from('flashcards').select('id,last_reviewed_at', { count: 'exact' }).eq('user_id', userId).eq('study_track', activeTrack).not('last_reviewed_at', 'is', null).lte('next_review_at', new Date().toISOString()),
           supabase.from('review_materials').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('study_track', activeTrack),
           isCourse
             ? supabase.from('user_subjects').select('*').eq('user_id', userId).eq('study_track', activeTrack).order('name')
             : supabase.from('mock_exams').select('id').eq('user_id', userId).eq('status', 'in_progress').limit(1),
           supabase.from('flashcards').select('id,last_reviewed_at,material_id').eq('user_id', userId).eq('study_track', activeTrack),
+          supabase.from('flashcards').select('subject', { count: 'exact' }).eq('user_id', userId).eq('study_track', activeTrack).is('last_reviewed_at', null).limit(1),
         ])
-        const error = attemptResult.error || dueResult.error || materialResult.error || secondaryResult.error || flashcardResult.error
+        const error = attemptResult.error || dueResult.error || materialResult.error || secondaryResult.error || flashcardResult.error || newResult.error
         if (error) throw error
         let loadedAttempts = (attemptResult.data as Attempt[]) || []
         if (isCourse) {
@@ -166,7 +169,7 @@ export default function DashboardPage() {
         let firstDueSubject = ''
         if (dueResult.count) {
           const { data, error: dueSubjectError } = await supabase.from('flashcards').select('subject')
-            .eq('user_id', userId).eq('study_track', profile.track || 'board').lte('next_review_at', new Date().toISOString())
+            .eq('user_id', userId).eq('study_track', profile.track || 'board').not('last_reviewed_at', 'is', null).lte('next_review_at', new Date().toISOString())
             .order('next_review_at', { ascending: true }).limit(1).maybeSingle()
           if (dueSubjectError) throw dueSubjectError
           firstDueSubject = data?.subject || ''
@@ -229,6 +232,8 @@ export default function DashboardPage() {
         )
         setAttempts(loadedAttempts)
         setDueCards(dueResult.count ?? 0)
+        setNewCards(newResult.count ?? 0)
+        setNewSubject(newResult.data?.[0]?.subject || '')
         const todayPrefix = todayKey
         const flashcards = (flashcardResult.data as { last_reviewed_at: string | null }[] | null) || []
         setTotalFlashcards(flashcards.length)
@@ -244,7 +249,7 @@ export default function DashboardPage() {
       }
     })()
     return () => { active = false }
-  }, [profile?.id, isCourse, reloadCount])
+  }, [profile?.id, profile?.track, isCourse, reloadCount])
 
   useEffect(() => {
     if (!profile) return
@@ -310,6 +315,9 @@ export default function DashboardPage() {
   const dueFlashcardPath = dueSubject
     ? `/practice?mode=flashcards&subject=${encodeURIComponent(dueSubject)}`
     : '/practice'
+  const newFlashcardPath = newSubject
+    ? `/practice?mode=flashcards&subject=${encodeURIComponent(newSubject)}`
+    : '/reviewers'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const examDate = profile.target_exam_date ? new Date(`${profile.target_exam_date}T00:00:00`) : null
@@ -330,14 +338,16 @@ export default function DashboardPage() {
   if (dueCards > 0 || totalFlashcards > 0) {
     studyPlanSteps.push({
       icon: 'book-open',
-      title: dueCards > 0 ? `Review ${dueCards} due flashcard${dueCards === 1 ? '' : 's'}` : 'Review due flashcards',
+      title: dueCards > 0 ? `Review ${dueCards} due flashcard${dueCards === 1 ? '' : 's'}` : newCards > 0 ? `${newCards} new flashcard${newCards === 1 ? '' : 's'}` : 'Review due flashcards',
       description: dueCards > 0
-        ? 'A quick spaced-repetition review keeps key facts fresh.'
-        : 'You’re all caught up. New cards will appear here when they’re due.',
-      action: dueCards > 0 ? 'Review cards' : 'All caught up',
-      to: dueFlashcardPath,
+        ? `A quick spaced-repetition review keeps key facts fresh.${newCards > 0 ? ` You also have ${newCards} new flashcard${newCards === 1 ? '' : 's'}.` : ''}`
+        : newCards > 0
+          ? 'Ready to study for the first time. New cards do not block practice.'
+          : 'You’re all caught up on flashcard reviews.',
+      action: dueCards > 0 ? 'Review cards' : newCards > 0 ? 'Study new cards' : 'All caught up',
+      to: dueCards > 0 ? dueFlashcardPath : newFlashcardPath,
       kind: 'flashcards',
-      completed: dueCards === 0,
+      completed: dueCards === 0 && newCards === 0,
     })
   }
   if (focusSubject && !(reviewerCount === 0 && attempts.length === 0 && dueCards === 0 && !hasInProgressMock)) {
@@ -638,13 +648,13 @@ export default function DashboardPage() {
                     </span>
                     <span className="study-plan-task-end">
                       {step.kind === 'flashcards' && (
-                        <span className="study-plan-task-progress" aria-label={`${dueCards} due flashcards remaining`}>
+                        <span className="study-plan-task-progress" aria-label={dueCards > 0 ? `${dueCards} due flashcards remaining` : `${newCards} new flashcards`}>
                           <CircularProgress
                             value={step.completed ? 1 : flashcardsCompletedToday}
-                            max={step.completed ? 1 : Math.max(dueCards + flashcardsCompletedToday, 1)}
+                            max={step.completed ? 1 : Math.max((dueCards > 0 ? dueCards : newCards) + flashcardsCompletedToday, 1)}
                             size={38}
                             strokeWidth={4}
-                            variant={dueCards === 0 ? 'success' : 'default'}
+                            variant={step.completed ? 'success' : 'default'}
                             ariaLabel="Flashcard review progress today"
                           />
                         </span>

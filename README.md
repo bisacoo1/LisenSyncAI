@@ -99,7 +99,7 @@ Before practice, due flashcards are checked where the selected mode requires a c
 - Unlock another available mode after the selected session is complete
 - Display session accuracy and weak-card or weak-question feedback
 
-Flashcards use spaced-repetition scheduling with due-card tracking, review quality, ease factor, interval, and repetition counts.
+Flashcards use spaced-repetition scheduling with due-card tracking, review quality, ease factor, interval, and repetition counts. Unstudied cards are labeled **New** and do not count as due or block practice. After a card is rated for the first time, its next review is scheduled based on the rating.
 
 #### Question source passages
 
