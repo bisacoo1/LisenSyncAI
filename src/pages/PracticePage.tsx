@@ -164,6 +164,7 @@ export default function PracticePage() {
     void supabase.from('flashcards').select('subject')
       .eq('user_id', profile.id)
       .eq('study_track', profile.track || 'board')
+      .not('last_reviewed_at', 'is', null)
       .lte('next_review_at', new Date().toISOString())
       .limit(1)
       .maybeSingle()
@@ -181,7 +182,7 @@ export default function PracticePage() {
       })
 
     return () => { active = false }
-  }, [profile?.id, mode, reviewGateRetry, runnerReviewQuestions])
+  }, [profile?.id, profile?.track, mode, reviewGateRetry, runnerReviewQuestions])
 
   useEffect(() => {
     let cancelled = false
@@ -449,11 +450,26 @@ export default function PracticePage() {
     }
 
     if (mode === 'flashcards') {
-      let query = supabase.from('flashcards').select('*').eq('user_id', profile.id).eq('subject', subject).eq('study_track', profile.track || 'board')
-      if (materialId) query = query.eq('material_id', materialId)
-      const { data } = await query.order('next_review_at', { ascending: true, nullsFirst: true }).limit(50)
+      const now = new Date().toISOString()
+      const cardQuery = () => {
+        let query = supabase.from('flashcards').select('*').eq('user_id', profile.id).eq('subject', subject).eq('study_track', profile.track || 'board')
+        if (materialId) query = query.eq('material_id', materialId)
+        return query
+      }
+      // Due reviews must come first so a large number of new cards cannot hide
+      // the cards that are blocking practice behind the 50-card session limit.
+      const dueResult = await cardQuery().not('last_reviewed_at', 'is', null)
+        .lte('next_review_at', now).order('next_review_at', { ascending: true }).limit(50)
       if (request !== loadRequest.current) return
-      setFlashcards((data as Flashcard[]) || [])
+      const due = (dueResult.data as Flashcard[]) || []
+      const otherResult = !dueResult.error && due.length < 50
+        ? await cardQuery().or(`last_reviewed_at.is.null,next_review_at.gt.${now}`)
+          .order('next_review_at', { ascending: true }).limit(50 - due.length)
+        : null
+      if (request !== loadRequest.current) return
+      const error = dueResult.error || otherResult?.error
+      if (error) addToast({ type: 'error', title: 'Could not load flashcards', message: error.message })
+      setFlashcards(error ? [] : [...due, ...((otherResult?.data as Flashcard[]) || [])])
       setItems([])
     } else {
       const { data: attempts, error: attemptsError } = await supabase
@@ -1716,7 +1732,9 @@ export default function PracticePage() {
           <CardContent className="practice-question-content">
             <div className="practice-question-meta">
               <Badge variant="primary" size="md">{displaySubject}</Badge>
-              {isCardDue(currentCard) ? (
+              {!currentCard.last_reviewed_at ? (
+                <Badge variant="primary" size="sm">New</Badge>
+              ) : isCardDue(currentCard) ? (
                 <Badge variant="warning" size="sm" dot>Due for review</Badge>
               ) : currentCard.next_review_at ? (
                 <Badge variant="default" size="sm">Next: {new Date(currentCard.next_review_at).toLocaleDateString()}</Badge>

@@ -82,7 +82,7 @@ describe('authenticated frontend hierarchy', () => {
     expect(dashboard).toContain('questions answered')
     expect(dashboard).toContain('Loading quiz results…')
     expect(dashboard).not.toContain('Cards to study')
-    expect(dashboard).toContain("action: dueCards > 0 ? 'Review cards' : 'All caught up'")
+    expect(dashboard).toContain("action: dueCards > 0 ? 'Review cards' : newCards > 0 ? 'Study new cards' : 'All caught up'")
     expect(dashboard).not.toContain('showHeaderPrimaryAction')
     expect(dashboard).toContain('className="dashboard-actions-grid"')
     expect(dashboard.indexOf('dashboard-actions-grid')).toBeLessThan(dashboard.indexOf('subjects-title'))
