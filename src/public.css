@@ -20,6 +20,11 @@
   --danger-bg: #fff2f3;
   --danger-border: #f1c6cd;
   --focus-ring: 0 0 0 3px #6850ca28;
+  --public-warm-canvas: oklch(0.97703 0.01141 84.578);
+  --public-warm-band: #f3eee4;
+  --public-warm-soft: #fcfaf5;
+  --public-warm-border: #e9e1d4;
+  --public-warm-cream: #f8f2e6;
   font-family: 'Figtree Variable', sans-serif;
   background: #fff;
   color: var(--text);
@@ -1205,6 +1210,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: var(--public-warm-canvas);
 }
 .public-auth-header {
   display: flex;
@@ -1212,7 +1218,7 @@
   align-items: center;
   gap: 24px;
   padding: 25px 4%;
-  border-bottom: 1px solid #efecf4;
+  border-bottom: 1px solid var(--public-warm-border);
 }
 .public-auth-header > div {
   display: flex;
@@ -1225,11 +1231,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #6b4fb2;
+  color: var(--primary);
   font-weight: 650;
-  border: 1px solid #e2d9f1;
+  border: 1px solid var(--public-warm-border);
   border-radius: 7px;
   padding: 8px 13px;
+  background: var(--public-warm-soft);
 }
 .public-auth-grid {
   flex: 1;
@@ -1431,7 +1438,8 @@
   font-weight: 550 !important;
 }
 .public-auth .auth-form input {
-  background: #fff !important;
+  background: var(--public-warm-cream) !important;
+  border-color: var(--public-warm-border) !important;
   min-height: 47px;
   font-size: 13px;
   border-radius: 7px !important;
@@ -1478,7 +1486,7 @@
   justify-content: center;
   font-size: 11px;
   color: #776582;
-  border-color: #ece5f3;
+  border-color: var(--public-warm-border);
   padding-top: 20px;
   margin-top: 25px;
 }
@@ -1516,12 +1524,12 @@
   border-radius: 8px;
   padding: 11px 10px;
   gap: 8px;
-  background: #fff;
-  border-color: #e7dfef;
+  background: var(--public-warm-cream);
+  border-color: var(--public-warm-border);
 }
 .public-auth .study-track-option.is-selected {
-  background: #f8f4ff;
-  border-color: #b49bd7;
+  background: var(--primary-bg);
+  border-color: var(--primary-border);
 }
 .public-auth .study-track-option input {
   min-height: 16px;
@@ -1555,7 +1563,7 @@
 .public-auth-footer {
   margin: 0;
   text-align: left;
-  border-top: 1px solid #efecf4;
+  border-top: 1px solid var(--public-warm-border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1770,9 +1778,9 @@
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid #e7e2f1;
+  border: 1px solid var(--public-warm-border);
   border-radius: 9px;
-  background: #fbfaff;
+  background: var(--public-warm-cream);
   color: #5f5870;
   font-size: 11px;
   font-weight: 550;
