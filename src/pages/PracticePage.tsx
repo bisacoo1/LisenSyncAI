@@ -1,3 +1,4 @@
+import QuestionSourcePanel from '@/components/QuestionSourcePanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
@@ -1820,6 +1821,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
             {feedback && (
               <div className="practice-submit-actions practice-submit-actions--continue">
@@ -1963,6 +1965,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
@@ -2027,6 +2030,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
@@ -2094,6 +2098,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
@@ -2163,6 +2168,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>
@@ -2243,6 +2249,7 @@ export default function PracticePage() {
                 </div>
               </div>
             )}
+            {feedback && <QuestionSourcePanel key={current.id} item={current} />}
             {feedback && <AiHelper contextText={questionContext()} materialId={current.material_id} program={program.key} subject={subject} itemKey={current.id} />}
           </CardContent>
         </Card>

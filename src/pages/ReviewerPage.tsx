@@ -1,3 +1,5 @@
+import { extractSectionsFromPdf } from '@/lib/pdf'
+import { sectionSourceText } from '@/lib/questionSources'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { WorkspacePageHeader } from '@/components/WorkspacePageHeader'
@@ -156,7 +158,7 @@ export default function ReviewerPage() {
   }
 
   function sourceForMaterial(mat: ReviewMaterial): MaterialSource {
-    if (mat.extracted_text?.trim()) return { documentText: mat.extracted_text }
+    if (mat.extracted_text?.trim()) return { documentText: mat.extracted_text, sourceSections: mat.source_sections }
     if (!mat.file_uri) throw new Error('Select a saved material with an uploaded file.')
     if (mat.file_uri.startsWith('data:')) {
       const comma = mat.file_uri.indexOf(',')
@@ -199,6 +201,7 @@ export default function ReviewerPage() {
     setUploadStage(selectedFile ? 'uploading' : aiIsConfigured ? 'extracting' : 'saving')
     setGenerationStatuses({})
     let storagePath = ''
+    let sourceSections = sectionSourceText(materialText)
     let extractedText = materialText
     let materialTitle = selectedFile ? filenameMaterialTitle(selectedFile.name) : pastedTextMaterialTitle(materialText)
     let extractError: string | null = null
@@ -209,11 +212,19 @@ export default function ReviewerPage() {
         assertReviewFile(selectedFile)
         setBusy('Uploading file...')
         storagePath = await uploadReviewFile(user.id, selectedFile)
+        if (selectedFile.type === 'application/pdf' || /\.pdf$/i.test(selectedFile.name)) {
+          try {
+            sourceSections = await extractSectionsFromPdf(selectedFile)
+            extractedText = sourceSections.map(section => section.text).join('\n')
+          } catch {
+            // Scanned/unreadable PDFs fall back to OCR without claiming page numbers.
+          }
+        }
       }
 
       if (aiIsConfigured) {
         setUploadStage('extracting')
-        if (selectedFile) {
+        if (selectedFile && !extractedText.trim()) {
           setBusy('Extracting text from material...')
           try {
             extractedText = await extractTextFromFile({ storagePath, mimeType: selectedFile.type })
@@ -245,6 +256,7 @@ export default function ReviewerPage() {
         file_uri: storagePath || null,
         mime_type: selectedFile?.type || 'text/plain',
         file_size: selectedFile?.size ?? new Blob([materialText]).size,
+        source_sections: sourceSections.length ? sourceSections : sectionSourceText(extractedText),
         extracted_text: extractedText || null
       }).select('*').single()
       if (error) throw error
@@ -388,7 +400,7 @@ export default function ReviewerPage() {
       count: 5
     })
     if (items.length) {
-      const rows = items.map(it => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, study_track: profile.track || 'board', type, question: it.question, answer: it.answer, rationale: it.rationale }))
+      const rows = items.map(it => ({ user_id: user.id, material_id: mat.id, board_program: program.key, subject: mat.subject, study_track: profile.track || 'board', type, question: it.question, answer: it.answer, rationale: it.rationale, source_citations: it.source_citations || [] }))
       const { error } = await supabase.from('practice_items').insert(rows)
       if (error) throw error
     }

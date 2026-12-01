@@ -101,6 +101,20 @@ Before practice, due flashcards are checked where the selected mode requires a c
 
 Flashcards use spaced-repetition scheduling with due-card tracking, review quality, ease factor, interval, and repetition counts.
 
+#### Question source passages
+
+After checking an answer in practice, **View source** shows matching passages from the learner's saved material, with a document title and an **Open material** link. New PDF uploads preserve physical PDF page indexes when browser text extraction succeeds. Pasted text, legacy extracted text, and OCR fallback use section labels instead of guessed page numbers.
+
+- Generation requests exact quotes and app-assigned section IDs; only quotes found in the sections actually supplied to generation are saved (whitespace differences are allowed).
+- Multiple supporting passages are supported. A matching quote establishes provenance, **not answer correctness** or authoritative medical verification.
+- Existing questions are not backfilled. Missing and rejected citations have explicit unavailable states; regenerating a study set can add evidence.
+- Editing question content, its answer, rationale, or material clears prior evidence through a database trigger.
+- Source sections and citations are private and deliberately excluded from reviewer sharing.
+- This first rollout covers the practice answer-feedback surfaces, not flashcards, in-game checkpoints, offline review, or mock-exam snapshots. Opening the material does not yet jump to/highlight the passage.
+
+Apply `supabase/migrations/202612010001_question_sources.sql` before deploying this frontend. See [source passage implementation and checks](docs/question-sources.md).
+
+
 ### Dashboard and personalized roadmap
 
 The dashboard summarizes:

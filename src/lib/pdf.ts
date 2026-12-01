@@ -1,3 +1,6 @@
+import type { SourceSection } from '@/types'
+import { sectionSourceText } from './questionSources'
+
 // Lightweight PDF text extraction using pdfjs-dist via CDN (avoids bundling worker config complexity).
 // For scanned/image-only PDFs this may return limited text.
 
@@ -22,18 +25,28 @@ async function ensurePdfJs(): Promise<any> {
   return lib
 }
 
-export async function extractTextFromPdf(file: File): Promise<string> {
+export async function extractSectionsFromPdf(file: File): Promise<SourceSection[]> {
   const lib = await ensurePdfJs()
   const buf = await file.arrayBuffer()
   const pdf = await lib.getDocument({ data: buf }).promise
-  let text = ''
-  const maxPages = Math.min(pdf.numPages, 40)
-  for (let i = 1; i <= maxPages; i++) {
-    const page = await pdf.getPage(i)
-    const content = await page.getTextContent()
-    const pageText = content.items.map((it: any) => it.str).join(' ')
-    text += pageText + '\n'
-    if (text.length > 30000) break
+  const sections: SourceSection[] = []
+  let length = 0
+  try {
+    const maxPages = Math.min(pdf.numPages, 40)
+    for (let i = 1; i <= maxPages; i++) {
+      const page = await pdf.getPage(i)
+      const content = await page.getTextContent()
+      const pageText = content.items.map((it: any) => it.str).join(' ').slice(0, 30000 - length)
+      sections.push(...sectionSourceText(pageText, i))
+      length += pageText.length
+      if (length >= 30000) break
+    }
+    return sections
+  } finally {
+    await pdf.destroy()
   }
-  return text.trim()
+}
+
+export async function extractTextFromPdf(file: File): Promise<string> {
+  return (await extractSectionsFromPdf(file)).map(section => section.text).join('\n')
 }
