@@ -21,6 +21,7 @@ const AchievementsPage = lazy(() => import('@/pages/AchievementsPage'))
 const SideBySideReader = lazy(() => import('@/pages/SideBySideReader'))
 const RxRunner = lazy(() => import('@/components/RxRunner'))
 const StudyToolsPage = lazy(() => import('@/pages/StudyToolsPage'))
+const OfflineReviewPage = lazy(() => import('@/pages/OfflineReviewPage'))
 
 function BoardExamModeRoute({ children }: { children: ReactNode }) {
   const { profile } = useAuth()
@@ -220,6 +221,16 @@ export default function App() {
           <Layout>
             <ProtectedRoute>
               <StudyToolsPage />
+            </ProtectedRoute>
+          </Layout>
+        }
+      />
+      <Route
+        path="/offline"
+        element={
+          <Layout>
+            <ProtectedRoute>
+              <OfflineReviewPage />
             </ProtectedRoute>
           </Layout>
         }

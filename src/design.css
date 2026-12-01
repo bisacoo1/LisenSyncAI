@@ -8441,3 +8441,406 @@ body:has(.landing) { background: #061b18; }
     display: none;
   }
 }
+
+/* Offline review ------------------------------------------------------------ */
+.offline-page {
+  max-width: 1080px;
+  padding-block: 28px clamp(28px, 5vw, 56px);
+}
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 13px 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: 14px;
+  background: var(--primary-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.offline-banner svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.offline-loading {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 40px 0;
+  text-align: center;
+}
+.offline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.offline-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.offline-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.offline-card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--primary-bg);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.offline-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.offline-card-copy strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.offline-card-copy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.offline-card-stats {
+  display: flex;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.offline-card-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.offline-card-stats svg {
+  color: var(--muted-strong);
+}
+.offline-card-date {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0;
+}
+.offline-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.offline-reader {
+  margin-top: 24px;
+}
+.offline-reader-backrow {
+  margin-bottom: 18px;
+}
+.offline-reader-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+.offline-reader-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.offline-reader-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.offline-reader-panel {
+  margin-top: 18px;
+}
+.offline-material {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.offline-material-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.offline-material-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  min-width: 0;
+}
+.offline-material-text {
+  margin: 0;
+  padding: 18px;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.offline-material-image {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+}
+.offline-material-frame {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel-2);
+}
+.offline-flashcard-drill {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.offline-flashcard-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.offline-flashcard-progress > span {
+  white-space: nowrap;
+}
+.offline-flashcard {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  cursor: pointer;
+  text-align: left;
+  perspective: 900px;
+}
+.offline-flashcard-face {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: absolute;
+  inset: 0;
+  padding: 26px;
+  border-radius: 18px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.offline-flashcard-front {
+  background: var(--panel);
+  color: var(--text);
+}
+.offline-flashcard-back {
+  background: var(--primary-bg);
+  color: var(--text);
+  transform: rotateY(180deg);
+}
+.offline-flashcard.is-flipped .offline-flashcard-front {
+  transform: rotateY(180deg);
+}
+.offline-flashcard.is-flipped .offline-flashcard-back {
+  transform: rotateY(0deg);
+}
+.offline-flashcard-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.offline-flashcard-text {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.offline-flashcard-hint {
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.offline-flashcard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.offline-flashcard-flip-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+.offline-practice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.offline-practice-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.offline-practice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.offline-practice-difficulty {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.offline-practice-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.offline-practice-stem {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.offline-practice-prompt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.offline-practice-options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.offline-practice-options li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.offline-practice-options li.is-correct {
+  border-color: var(--success, var(--accent, #0f766e));
+  background: var(--success-bg, #e6f6f4);
+}
+.offline-practice-options li svg {
+  margin-left: auto;
+  color: var(--accent, #0f766e);
+}
+.offline-practice-option-key {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.offline-practice-raw {
+  margin: 0;
+  padding: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: auto;
+}
+.offline-practice-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.offline-practice-revealed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  border: 1px dashed var(--border);
+}
+.offline-practice-rationale {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.offline-practice-answer-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 640px) {
+  .offline-grid {
+    grid-template-columns: 1fr;
+  }
+  .offline-flashcard {
+    min-height: 160px;
+    padding: 20px;
+  }
+  .offline-flashcard-face {
+    padding: 20px;
+  }
+  .offline-flashcard-text {
+    font-size: 14px;
+  }
+  .offline-material-frame {
+    height: 55vh;
+  }
+}
