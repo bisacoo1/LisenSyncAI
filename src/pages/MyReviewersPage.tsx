@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { searchStudyDecks } from '@/lib/studyDeckSearch'
 import { groupReviewersByFolder, type ReviewerFolder } from '@/lib/reviewerFolders'
 import { ProfileAvatar } from '@/components/ProfileAvatar'
 import { removeReviewFile } from '@/lib/storage'
 import { downloadReviewerOffline, listOfflineReviewers } from '@/lib/offline'
+import OfflineDownloadModal from '@/components/OfflineDownloadModal'
 import StudyDeckEditorModal from '@/components/StudyDeckEditorModal'
 import type { FriendConnection } from '@/lib/social'
 import type { ReviewMaterial, UserSubject } from '@/types'
@@ -96,6 +98,9 @@ export default function MyReviewersPage() {
   const [moveTarget, setMoveTarget] = useState<ReviewerEntry | null>(null)
   const [moveFolderId, setMoveFolderId] = useState('')
   const [movingReviewer, setMovingReviewer] = useState(false)
+  const [offlineDownloadOpen, setOfflineDownloadOpen] = useState(false)
+  const [offlineDownloadError, setOfflineDownloadError] = useState<string | null>(null)
+  const offlineDownloadInFlight = useRef(false)
   const [offlineMaterialIds, setOfflineMaterialIds] = useState<Set<string>>(() => new Set())
   const [offlineDownloadingId, setOfflineDownloadingId] = useState<string | null>(null)
   const folderDeletionTimers = useRef(new Map<string, number>())
@@ -103,6 +108,8 @@ export default function MyReviewersPage() {
   const isMounted = useRef(false)
   const selectedSubject = searchParams.get('subject')
   const selectedMaterialId = searchParams.get('material')
+  const deckSearch = searchParams.get('q') || ''
+  const hasDeckSearch = Boolean(deckSearch.trim())
   const libraryView = searchParams.get('view')
   const fromStudyMode = searchParams.get('from') === 'study'
   const requestedMode = searchParams.get('mode') || ''
@@ -192,8 +199,11 @@ export default function MyReviewersPage() {
     return () => { active = false }
   }, [reviewers])
 
-  async function downloadForOffline(entry: ReviewerEntry) {
+  async function downloadForOffline(entry: { material: ReviewMaterial }) {
+    if (offlineDownloadInFlight.current) return
+    offlineDownloadInFlight.current = true
     const material = entry.material
+    setOfflineDownloadError(null)
     setOfflineDownloadingId(material.id)
     try {
       const meta = await downloadReviewerOffline(material)
@@ -205,12 +215,14 @@ export default function MyReviewersPage() {
         action: { label: 'Open offline', onClick: () => navigate('/offline') },
       })
     } catch (downloadError) {
+      setOfflineDownloadError(getErrorMessage(downloadError))
       addToast({
         type: 'error',
         title: 'Could not save for offline',
         message: getErrorMessage(downloadError),
       })
     } finally {
+      offlineDownloadInFlight.current = false
       setOfflineDownloadingId(null)
     }
   }
@@ -238,6 +250,10 @@ export default function MyReviewersPage() {
   const visibleReviewers = useMemo(
     () => reviewers.filter(entry => !pendingReviewerIds.has(entry.material.id)),
     [reviewers, pendingReviewerIds],
+  )
+  const matchingDecks = useMemo(
+    () => searchStudyDecks(visibleReviewers, deckSearch, pendingFolderIds),
+    [visibleReviewers, deckSearch, pendingFolderIds],
   )
   const folders = useMemo(() => groupReviewersByFolder(visibleReviewers, subjectFolders), [visibleReviewers, subjectFolders])
   const visibleFolders = useMemo(
@@ -291,8 +307,16 @@ export default function MyReviewersPage() {
 
   if (!profile) return null
 
+  function updateDeckSearch(query: string) {
+    const params = new URLSearchParams(searchParams)
+    if (query) params.set('q', query)
+    else params.delete('q')
+    setSearchParams(params, { replace: true })
+  }
+
   function studyBrowseParams() {
     const params = new URLSearchParams()
+    if (hasDeckSearch) params.set('q', deckSearch)
     if (fromStudyMode) {
       params.set('from', 'study')
       if (requestedStudyMode) params.set('mode', requestedStudyMode)
@@ -637,7 +661,7 @@ export default function MyReviewersPage() {
     }
   }
 
-  function renderReviewerDecks(entries: ReviewerEntry[]) {
+  function renderReviewerDecks(entries: ReviewerEntry[], showLocation = false) {
     return (
       <div className="reviewer-set-list">
         {entries.map(entry => {
@@ -648,6 +672,7 @@ export default function MyReviewersPage() {
                 <span className="reviewer-set-icon"><Icon name="file-text" size={18} /></span>
                 <span className="reviewer-set-copy">
                   <strong>{entry.material.title}</strong>
+                  {showLocation && <span>{entry.material.subject_folder_id ? 'Subject folder' : 'Subject'}: {entry.folderName}</span>}
                   <span>
                     {entry.material.source_filename || 'Saved reviewer'}
                     <span className="reviewer-set-separator" aria-hidden="true">·</span>
@@ -684,7 +709,7 @@ export default function MyReviewersPage() {
                   size="icon"
                   leftIcon={offlineMaterialIds.has(entry.material.id) ? 'check' : 'download'}
                   loading={offlineDownloadingId === entry.material.id}
-                  disabled={offlineMaterialIds.has(entry.material.id)}
+                  disabled={Boolean(offlineDownloadingId) || offlineMaterialIds.has(entry.material.id)}
                   title={offlineMaterialIds.has(entry.material.id) ? 'Available offline' : 'Save for offline review'}
                   aria-label={offlineMaterialIds.has(entry.material.id) ? `${entry.material.title} is available offline` : `Download ${entry.material.title} for offline`}
                   onClick={() => downloadForOffline(entry)}
@@ -893,11 +918,58 @@ export default function MyReviewersPage() {
                 {libraryView !== 'subjects' && (
                   <Button variant="primary" leftIcon="upload" onClick={() => navigate('/reviewer?tab=upload')}>Upload materials</Button>
                 )}
+                <Button
+                  variant="outline"
+                  leftIcon="download"
+                  disabled={loading || Boolean(error)}
+                  onClick={() => { setOfflineDownloadError(null); setOfflineDownloadOpen(true) }}
+                >
+                  Download for offline
+                </Button>
               </div>
             )}
           />
 
-          {libraryView === 'decks' ? (
+          <div style={{ marginBottom: 24 }}>
+            <Input
+              label="Search study decks"
+              type="search"
+              leftIcon="search"
+              placeholder="Search by deck title, filename, or subject"
+              value={deckSearch}
+              onChange={event => updateDeckSearch(event.target.value)}
+              fullWidth
+              aria-describedby="study-deck-search-help"
+              rightElement={deckSearch ? (
+                <Button variant="ghost" size="icon" leftIcon="x" aria-label="Clear study deck search" onClick={() => updateDeckSearch('')} />
+              ) : undefined}
+            />
+            <p id="study-deck-search-help" style={{ color: 'var(--muted)', fontSize: 13, margin: '8px 0 0' }}>
+              Search all your decks, including those inside subject folders.
+            </p>
+          </div>
+
+          {hasDeckSearch ? (
+            <section aria-label="Study deck search results" aria-busy={loading}>
+              {loading ? (
+                <p role="status">Searching your study decks…</p>
+              ) : error ? (
+                <EmptyState icon="alert-circle" title="Couldn’t search your decks" description={error}
+                  action={{ label: 'Try again', variant: 'primary', onClick: () => setRetry(value => value + 1) }} />
+              ) : (
+                <>
+                  <p role="status" aria-live="polite" style={{ color: 'var(--muted)', margin: '0 0 16px' }}>
+                    {matchingDecks.length} {matchingDecks.length === 1 ? 'deck' : 'decks'} found for “{deckSearch.trim()}”
+                  </p>
+                  {matchingDecks.length ? renderReviewerDecks(matchingDecks, true) : (
+                    <EmptyState icon="search" title="No matching study decks"
+                      description="Try a different deck title, filename, or subject."
+                      action={{ label: 'Clear search', variant: 'secondary', onClick: () => updateDeckSearch('') }} />
+                  )}
+                </>
+              )}
+            </section>
+          ) : libraryView === 'decks' ? (
             <section aria-label="Study Decks">
               {loading ? (
                 <div className="reviewer-set-list" role="status" aria-label="Loading study decks">
@@ -1207,6 +1279,18 @@ export default function MyReviewersPage() {
       >
         <p>The folder will disappear immediately. Use Undo in the toast within 8 seconds to keep it.</p>
       </Modal>
+      {offlineDownloadOpen && (
+        <OfflineDownloadModal
+          entries={visibleReviewers.filter(entry => !entry.material.subject_folder_id || !pendingFolderIds.has(entry.material.subject_folder_id))}
+          savedIds={offlineMaterialIds}
+          downloadingId={offlineDownloadingId}
+          error={offlineDownloadError}
+          onDownload={entry => void downloadForOffline(entry)}
+          onClose={() => setOfflineDownloadOpen(false)}
+          onOpenOffline={() => navigate('/offline')}
+          onUpload={() => navigate('/reviewer?tab=upload')}
+        />
+      )}
       <Modal
         open={createFolderOpen}
         onClose={() => { if (!savingFolder) setCreateFolderOpen(false) }}
