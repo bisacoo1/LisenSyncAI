@@ -110,7 +110,7 @@ After checking an answer in practice, **View source** shows matching passages fr
 - Existing questions are not backfilled. Missing and rejected citations have explicit unavailable states; regenerating a study set can add evidence.
 - Editing question content, its answer, rationale, or material clears prior evidence through a database trigger.
 - Source sections and citations are private and deliberately excluded from reviewer sharing.
-- This first rollout covers the practice answer-feedback surfaces, not flashcards, in-game checkpoints, offline review, or mock-exam snapshots. Opening the material does not yet jump to/highlight the passage.
+- Source panels are available in online practice feedback and, when included in a download, offline practice feedback. They are not shown on flashcards, in-game checkpoints, or mock-exam snapshots. Opening the material does not yet jump to/highlight the passage.
 
 Apply `supabase/migrations/202612010001_question_sources.sql` before deploying this frontend. See [source passage implementation and checks](docs/question-sources.md).
 
@@ -214,6 +214,17 @@ Use **Search study decks** in My Reviewers to find decks by title, filename, aca
 In **My Reviewers**, choose **Download for offline** beside **Add subject** and **Upload materials**. Search across reviewer titles, files, and subjects, then download individual reviewers. The picker includes decks inside subject folders and text-only reviewers. Saved reviewers show **Available offline** and an **Update copy** action for refreshing changed content.
 
 This uses the existing device-local offline cache: it saves the original file when available, extracted text, flashcards, and practice questions in this browser—not a file in the Downloads folder. Use **Open offline review** to access saved content. Downloads require a connection, and clearing browser site data removes saved copies. Downloads run one at a time, with progress and retryable error messages.
+
+### Offline study modes
+
+**Offline review** (`/offline`) uses the normal study-deck and study-session styling, but lists only decks already saved in this browser's offline cache. Search your downloaded decks, open one, and choose a study mode. Only modes with usable content in that download are offered; online-only decks and missing modes are never fetched.
+
+- **Study Mode:** Reveal one flashcard at a time, rate it Forgot / Struggled / Recalled / Instant, or skip it.
+- **Exam Mode and practice modes:** Answer one saved question at a time, check it locally, and review the expected answer and rationale. Supports multiple choice, identification, diagnosis, enumeration, sequence ordering, calculations, and recall drills.
+- **Session results:** See a score or recall breakdown, restart the set, or retry missed/skipped practice questions.
+- **Saved material:** Read extracted text or view supported local files. Saved source passages are available after checking questions when citations were included in the download.
+
+Offline answers and ratings are **session-only**: they do not update XP, streaks, spaced-repetition schedules, leaderboards, or account analytics, and they are not queued for synchronization. AI generation, chat, and voice tools are not offered. Existing authentication and app-shell caching requirements still apply; open Offline review while connected before relying on it offline. Download updated copies from My Reviewers to refresh content. Removing a downloaded copy does not delete the online reviewer.
 
 ### Study tools
 
