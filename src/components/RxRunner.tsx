@@ -138,12 +138,14 @@ async function loadRunnerSubjects(
 }
 
 const GAME_CSS = `
-    * {
+    .rx-runner-shell,
+    .rx-runner-shell * {
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: none;
     }
+    /* Only the playfield captures swipes. Disabling touch actions on every
+       ancestor/descendant also blocks native scrolling inside setup dialogs. */
     .hidden {
       display: none !important;
     }
@@ -194,6 +196,7 @@ const GAME_CSS = `
       align-items: center;
       justify-content: center;
       padding: 16px;
+      touch-action: pan-y;
       background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
@@ -206,6 +209,11 @@ const GAME_CSS = `
     #gameover-modal.hidden,
     #deck-modal.hidden {
       display: none !important;
+    }
+    #start-modal {
+      --runner-modal-top-gap: max(16px, env(safe-area-inset-top));
+      --runner-modal-bottom-gap: max(16px, env(safe-area-inset-bottom));
+      padding: var(--runner-modal-top-gap) max(16px, env(safe-area-inset-right)) var(--runner-modal-bottom-gap) max(16px, env(safe-area-inset-left));
     }
     #start-modal > div {
       width: min(448px, calc(100vw - 32px));
@@ -641,8 +649,12 @@ const GAME_CSS = `
     }
     #start-modal > div {
       width: min(780px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
+      min-height: 0;
+      max-height: calc(100vh - var(--runner-modal-top-gap) - var(--runner-modal-bottom-gap));
+      max-height: calc(100dvh - var(--runner-modal-top-gap) - var(--runner-modal-bottom-gap));
       overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
       padding: 34px;
       border: 0;
       border-radius: 22px;
@@ -1426,6 +1438,8 @@ const GAME_CSS = `
       font-family: 'Fredoka', sans-serif;
     }
     #game-canvas {
+      /* Prevent page gestures here so jump/slide and lane swipes still work. */
+      touch-action: none;
       display: block;
       width: 100%;
       height: 100%;
@@ -4181,7 +4195,7 @@ export default function RxRunner() {
   }, [authLoading, profile?.id, profile?.track, profile?.board_program, navigate]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-slate-800">
+    <div className="rx-runner-shell fixed inset-0 overflow-hidden bg-slate-800">
       <style>{GAME_CSS}</style>
       <div
         ref={rootRef}
