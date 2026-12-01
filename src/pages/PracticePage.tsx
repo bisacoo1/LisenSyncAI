@@ -1034,8 +1034,8 @@ export default function PracticePage() {
     if (loading) return
     prefetchMascotSpeech(speechText)
     prefetchMascotSpeech(nextSpeechText)
-    // Pre-generate the post-answer feedback so Lilo speaks instantly after the
-    // learner submits, instead of synthesizing on the fly.
+    // Compatibility prefetch calls now prime native voice discovery only;
+    // Microsoft Mark reads feedback without generating an audio file.
     if (correctAnswerText.trim()) {
       prefetchMascotSpeech(getAnswerFeedbackMessage(true, correctAnswerText))
       prefetchMascotSpeech(getAnswerFeedbackMessage(false, correctAnswerText))

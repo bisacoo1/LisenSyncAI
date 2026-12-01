@@ -1,40 +1,8 @@
 type LoadingChange = (loading: boolean) => void
 
 const ROMAN_TO_ARABIC: Record<string, string> = {
-  I: '1',
-  II: '2',
-  III: '3',
-  IV: '4',
-  V: '5',
-  VI: '6',
-  VII: '7',
-  VIII: '8',
-  IX: '9',
-  X: '10',
-}
-
-const MAX_CACHED_AUDIO = 24
-const audioCache = new Map<string, Blob>()
-const pendingAudio = new Map<string, Promise<Blob>>()
-const pendingWorkerRequests = new Map<number, {
-  resolve: (audio: Blob) => void
-  reject: (error: Error) => void
-}>()
-let nextWorkerRequestId = 0
-let piperWorker: Worker | null = null
-let playbackVersion = 0
-let activeAudio: HTMLAudioElement | null = null
-let activeObjectUrl: string | null = null
-let activeAudioResolve: (() => void) | null = null
-let activeOnEnd: (() => void) | null = null
-let activeLoadingChange: LoadingChange | null = null
-let playbackQueue: Promise<void> = Promise.resolve()
-let queueGeneration = 0
-
-type PiperWorkerResponse = {
-  id: number
-  buffer?: ArrayBuffer
-  error?: string
+  I: '1', II: '2', III: '3', IV: '4', V: '5',
+  VI: '6', VII: '7', VIII: '8', IX: '9', X: '10',
 }
 
 export function normalizeTextForSpeech(text: string): string {
@@ -52,218 +20,149 @@ export function normalizeTextForSpeech(text: string): string {
     .trim()
 }
 
-function rejectPendingWorkerRequests(error: Error) {
-  for (const pending of pendingWorkerRequests.values()) pending.reject(error)
-  pendingWorkerRequests.clear()
+/** Windows exposes Mark under both Desktop and non-Desktop display names. */
+export function selectMascotVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const isMark = (voice: SpeechSynthesisVoice) => /\bmicrosoft\s+mark\b/i.test(`${voice.name} ${voice.voiceURI}`)
+  const english = (voice: SpeechSynthesisVoice) => /^en(?:[-_]|$)/i.test(voice.lang)
+  const usEnglish = (voice: SpeechSynthesisVoice) => /^en[-_]US$/i.test(voice.lang)
+  return voices.find(voice => isMark(voice) && voice.localService)
+    || voices.find(isMark)
+    || voices.find(voice => usEnglish(voice) && voice.localService)
+    || voices.find(voice => english(voice) && voice.localService)
+    || voices.find(usEnglish)
+    || voices.find(english)
+    || voices.find(voice => voice.default)
+    || voices[0]
 }
 
-function discardWorker(worker: Worker, error: Error) {
-  worker.terminate()
-  if (piperWorker === worker) piperWorker = null
-  rejectPendingWorkerRequests(error)
+interface Playback {
+  synth: SpeechSynthesis
+  utterance: SpeechSynthesisUtterance | null
+  onEnd: () => void
+  onStart?: () => void
+  onLoadingChange?: LoadingChange
+  loading: boolean
+  started: boolean
+  cancelVoiceWait?: () => void
+  startTimer?: ReturnType<typeof setTimeout>
+  resolve: () => void
+  reject: (error: Error) => void
+}
+let active: Playback | null = null
+let playbackQueue: Promise<void> = Promise.resolve()
+let queueGeneration = 0
+
+function browserSpeech(): SpeechSynthesis | null {
+  try { return typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null } catch { return null }
 }
 
-function getPiperWorker(): Worker {
-  if (piperWorker) return piperWorker
-
-  const worker = new Worker(new URL("../workers/piperWorker.ts", import.meta.url), { type: "module" })
-  worker.onmessage = event => {
-    const response = event.data as PiperWorkerResponse
-    const pending = pendingWorkerRequests.get(response.id)
-    if (!pending) return
-    pendingWorkerRequests.delete(response.id)
-
-    if (response.error) {
-      pending.reject(new Error(response.error))
-    } else if (!response.buffer || response.buffer.byteLength === 0) {
-      pending.reject(new Error("Piper worker returned an empty audio buffer."))
-    } else {
-      pending.resolve(new Blob([response.buffer], { type: "audio/wav" }))
-    }
-  }
-  worker.onerror = event => {
-    event.preventDefault()
-    discardWorker(worker, new Error(event.message || "Piper speech worker failed."))
-  }
-  worker.onmessageerror = () => {
-    discardWorker(worker, new Error("Piper speech worker returned an unreadable message."))
-  }
-  piperWorker = worker
-  return worker
+/** Compatibility with existing prefetch callers: discover OS voices, no audio/model downloads. */
+export function prefetchMascotSpeech(_text: string): void {
+  warmupMascotVoice()
 }
-
-function generateSpeechAudio(text: string): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    let worker: Worker
-    try {
-      worker = getPiperWorker()
-    } catch (error) {
-      reject(error instanceof Error ? error : new Error(String(error)))
-      return
-    }
-
-    const id = ++nextWorkerRequestId
-    pendingWorkerRequests.set(id, { resolve, reject })
-    try {
-      worker.postMessage({ id, text })
-    } catch (error) {
-      pendingWorkerRequests.delete(id)
-      reject(error instanceof Error ? error : new Error(String(error)))
-    }
-  })
-}
-
-function loadSpeechAudio(text: string): Promise<Blob> {
-  const key = text
-  const cachedAudio = audioCache.get(key)
-  if (cachedAudio) {
-    audioCache.delete(key)
-    audioCache.set(key, cachedAudio)
-    return Promise.resolve(cachedAudio)
-  }
-  const pendingRequest = pendingAudio.get(key)
-  if (pendingRequest) return pendingRequest
-
-  const request = generateSpeechAudio(text).then(audio => {
-    audioCache.delete(key)
-    audioCache.set(key, audio)
-    if (audioCache.size > MAX_CACHED_AUDIO) {
-      const oldestKey = audioCache.keys().next().value
-      if (oldestKey) audioCache.delete(oldestKey)
-    }
-    return audio
-  }).finally(() => {
-    pendingAudio.delete(key)
-  })
-
-  pendingAudio.set(key, request)
-  return request
-}
-
-export function prefetchMascotSpeech(text: string): void {
-  const cleanText = normalizeTextForSpeech(text)
-  if (!cleanText) return
-  void loadSpeechAudio(cleanText).catch(error => {
-    console.error("Mascot speech prefetch failed:", error)
-  })
-}
-
 export function warmupMascotVoice(): void {
-  prefetchMascotSpeech('Hi')
+  try { browserSpeech()?.getVoices() } catch { /* An explicit read reports unsupported/blocked speech. */ }
 }
 
-function releaseAudio() {
-  if (activeAudio) {
-    activeAudio.onended = null
-    activeAudio.onerror = null
-    activeAudio.pause()
-    activeAudio.removeAttribute("src")
-    activeAudio.load()
-    activeAudio = null
+function setLoading(playback: Playback, loading: boolean) {
+  if (playback.loading === loading) return
+  playback.loading = loading
+  playback.onLoadingChange?.(loading)
+}
+
+function settle(playback: Playback, error?: Error) {
+  if (active !== playback) return
+  active = null
+  clearTimeout(playback.startTimer)
+  playback.cancelVoiceWait?.()
+  if (playback.utterance) {
+    playback.utterance.onstart = null
+    playback.utterance.onend = null
+    playback.utterance.onerror = null
   }
-  if (activeObjectUrl) {
-    URL.revokeObjectURL(activeObjectUrl)
-    activeObjectUrl = null
-  }
+  setLoading(playback, false)
+  if (error) playback.reject(error)
+  else playback.resolve()
+  playback.onEnd()
 }
 
-function finishPlayback(version: number) {
-  if (version !== playbackVersion) return
-  releaseAudio()
-  const resolveAudio = activeAudioResolve
-  activeAudioResolve = null
-  resolveAudio?.()
-  const onEnd = activeOnEnd
-  const onLoadingChange = activeLoadingChange
-  activeOnEnd = null
-  activeLoadingChange = null
-  onLoadingChange?.(false)
-  onEnd?.()
+export function stopMascotVoice(): void {
+  queueGeneration++
+  const playback = active
+  if (playback) settle(playback)
+  // Cancel after detaching handlers: some engines synchronously emit interrupted/canceled.
+  try { browserSpeech()?.cancel() } catch { /* Stopping is safe even when speech is unavailable. */ }
+  // A canceled engine must not hold subsequent user-initiated reads behind it.
+  playbackQueue = Promise.resolve()
 }
 
-export function stopMascotVoice() {
-  queueGeneration += 1
-  playbackVersion += 1
-  releaseAudio()
-  const resolveAudio = activeAudioResolve
-  activeAudioResolve = null
-  resolveAudio?.()
-  const onEnd = activeOnEnd
-  const onLoadingChange = activeLoadingChange
-  activeOnEnd = null
-  activeLoadingChange = null
-  onLoadingChange?.(false)
-  onEnd?.()
+function readyVoices(playback: Playback): Promise<SpeechSynthesisVoice[]> {
+  const voices = playback.synth.getVoices()
+  if (voices.length) return Promise.resolve(voices)
+  // Some browsers populate voices asynchronously. Never wait for a downloaded
+  // model or for Mark specifically; use the engine default after a short bound.
+  return new Promise(resolve => {
+    let done = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      playback.synth.removeEventListener('voiceschanged', changed)
+      playback.cancelVoiceWait = undefined
+      try { resolve(playback.synth.getVoices()) } catch { resolve([]) }
+    }
+    const changed = () => { if (playback.synth.getVoices().length) finish() }
+    playback.cancelVoiceWait = finish
+    playback.synth.addEventListener('voiceschanged', changed)
+    timer = setTimeout(finish, 250)
+    changed()
+  })
 }
 
-async function playQuestionAloud(
-  text: string,
-  onEnd: () => void = () => {},
-  onLoadingChange?: LoadingChange,
-  onStart?: () => void,
-): Promise<void> {
-  const version = ++playbackVersion
+function playQuestionAloud(text: string, onEnd: () => void, onLoadingChange?: LoadingChange, onStart?: () => void): Promise<void> {
   const cleanText = normalizeTextForSpeech(text)
-  if (!cleanText) {
+  if (!cleanText) { onEnd(); return Promise.resolve() }
+  const synth = browserSpeech()
+  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+    onLoadingChange?.(false)
     onEnd()
-    return
+    return Promise.reject(new Error('Text-to-speech is unavailable in this browser. Use Microsoft Edge or Chrome with an installed English voice.'))
   }
-
-  activeOnEnd = onEnd
-  activeLoadingChange = onLoadingChange ?? null
-  try {
-    onLoadingChange?.(true)
-    const audioBlob = await loadSpeechAudio(cleanText)
-    if (version !== playbackVersion) return
-    activeObjectUrl = URL.createObjectURL(audioBlob)
-    const audioElement = new Audio(activeObjectUrl)
-    activeAudio = audioElement
-    await new Promise<void>((resolve, reject) => {
-      activeAudioResolve = resolve
-      audioElement.playbackRate = 1.11
-      audioElement.preservesPitch = true
-      const fail = (error: unknown) => {
-        if (version !== playbackVersion) {
-          resolve()
-          return
-        }
-        if (activeAudioResolve !== resolve) return
-        activeAudioResolve = null
-        audioElement.onended = null
-        audioElement.onerror = null
-        reject(error instanceof Error ? error : new Error("Generated audio could not be played."))
-      }
-
-      audioElement.onended = () => finishPlayback(version)
-      audioElement.onerror = () => fail(new Error("Generated audio could not be played."))
-      void audioElement.play().then(() => {
-        if (version !== playbackVersion) return
-        onLoadingChange?.(false)
-        activeLoadingChange = null
+  return new Promise((resolve, reject) => {
+    const playback: Playback = { synth, utterance: null, onEnd, onLoadingChange, onStart, loading: false, started: false, resolve, reject }
+    active = playback
+    setLoading(playback, true)
+    void Promise.resolve().then(() => active === playback ? readyVoices(playback) : []).then(voices => {
+      if (active !== playback) return
+      const utterance = new SpeechSynthesisUtterance(cleanText)
+      playback.utterance = utterance // Retain until completion; avoids premature browser GC.
+      const voice = selectMascotVoice(voices)
+      if (voice) utterance.voice = voice
+      utterance.lang = voice?.lang || 'en-US'
+      utterance.rate = 1.11
+      utterance.pitch = 1
+      utterance.volume = 1
+      utterance.onstart = () => {
+        if (active !== playback || playback.started) return
+        playback.started = true
+        clearTimeout(playback.startTimer)
+        setLoading(playback, false)
         onStart?.()
-      }).catch(error => {
-        console.error("Audio play blocked:", error)
-        fail(error)
-      })
-    })
-    if (version !== playbackVersion) return
-  } catch (error) {
-    if (version !== playbackVersion) return
-    if (activeAudio) {
-      activeAudio.onended = null
-      activeAudio.onerror = null
-    }
-    releaseAudio()
-    finishPlayback(version)
-    throw error
-  } finally {
-    if (version === playbackVersion) {
-      if (activeLoadingChange === onLoadingChange) {
-        activeLoadingChange = null
-        onLoadingChange?.(false)
       }
-    }
-  }
+      utterance.onend = () => settle(playback)
+      utterance.onerror = event => settle(playback, new Error(event.error === 'not-allowed'
+        ? 'Speech was blocked by the browser. Click Read aloud again and allow audio playback.'
+        : `Speech playback failed (${event.error || 'unknown error'}). Check that an English voice is installed.`))
+      playback.startTimer = setTimeout(() => {
+        if (active !== playback || playback.started) return
+        settle(playback, new Error('Speech did not start. Click Read aloud again and check your browser audio permissions.'))
+        try { synth.cancel() } catch { /* Already settled. */ }
+      }, 3000)
+      if (synth.paused) synth.resume()
+      synth.speak(utterance)
+    }).catch(error => settle(playback, error instanceof Error ? error : new Error(String(error))))
+  })
 }
 
 export function readQuestionAloud(
