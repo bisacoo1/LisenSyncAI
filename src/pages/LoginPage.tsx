@@ -42,10 +42,12 @@ export default function LoginPage() {
         <span className="public-auth-form-icon">
           <Icon name="book-open" size={22} />
         </span>
-        <h1>Good to see you again.</h1>
+        <h1>
+          Good to see you <em>again.</em>
+        </h1>
         <p>
-          A little progress starts with showing up. Let’s pick up where you left
-          off.
+          A little progress starts with showing up. Pick up your subjects and
+          keep your PhLE prep right where you left it.
         </p>
       </div>
       {error && (

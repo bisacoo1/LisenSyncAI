@@ -69,10 +69,12 @@ export default function RegisterPage() {
         <span className="public-auth-form-icon">
           <Icon name="sparkles" size={22} />
         </span>
-        <h1>Your next chapter starts here.</h1>
+        <h1>
+          Your next chapter starts <em>here.</em>
+        </h1>
         <p>
-          Make room for better study days. Create your Pharmora account and find
-          your rhythm.
+          Create one account for your BS Pharmacy coursework and PhLE prep. Add
+          your materials, choose a mode, and start studying.
         </p>
       </div>
       {error && (
