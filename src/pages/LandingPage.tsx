@@ -34,6 +34,13 @@ const faqs = [
   },
 ]
 
+const readinessRows = [
+  { label: 'General weighted average', value: '84%' },
+  { label: 'Modules at or above 50%', value: '6 / 6' },
+  { label: 'Practice questions answered', value: '1,240' },
+  { label: 'Mock exam attempts', value: '3' },
+]
+
 export default function LandingPage() {
   const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -144,13 +151,19 @@ export default function LandingPage() {
                 See how it works <Icon name="arrow-down" size={16} />
               </a>
             </div>
-            <div className="public-hero-reassurance">
-              <span>
-                <Icon name="check" size={15} /> Study mode for coursework
-              </span>
-              <span>
-                <Icon name="check" size={15} /> Board Exam mode for PhLE prep
-              </span>
+            <div className="public-hero-stats">
+              <div className="public-stat">
+                <span className="public-stat-num">6</span>
+                <span className="public-stat-label">PRC-weighted PhLE modules</span>
+              </div>
+              <div className="public-stat">
+                <span className="public-stat-num">2</span>
+                <span className="public-stat-label">Study modes, one account</span>
+              </div>
+              <div className="public-stat">
+                <span className="public-stat-num">1</span>
+                <span className="public-stat-label">Set of your own materials</span>
+              </div>
             </div>
           </div>
           <div className="public-hero-visual">
@@ -214,26 +227,28 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="public-steps">
-            {([
-              {
-                icon: 'upload',
-                title: 'Bring what you’re learning',
-                copy: 'Upload your lecture notes, handouts, or reviewers. Keep your study materials organized by subject.',
-                note: 'Your materials, all together',
-              },
-              {
-                icon: 'brain',
-                title: 'Practice with flashcards and questions',
-                copy: 'Turn your materials into flashcards and questions. Review explanations as you study each topic.',
-                note: 'Review answer explanations',
-              },
-              {
-                icon: 'bar-chart',
-                title: 'Know what to study next',
-                copy: 'See your progress and revisit tricky topics as you study.',
-                note: 'Revisit topics you find difficult',
-              },
-            ] as const).map(({ icon, title, copy, note }, index) => (
+            {(
+              [
+                {
+                  icon: 'upload',
+                  title: 'Bring what you’re learning',
+                  copy: 'Upload your lecture notes, handouts, or reviewers. Keep your study materials organized by subject.',
+                  note: 'Your materials, all together',
+                },
+                {
+                  icon: 'brain',
+                  title: 'Practice with flashcards and questions',
+                  copy: 'Turn your materials into flashcards and questions. Review explanations as you study each topic.',
+                  note: 'Review answer explanations',
+                },
+                {
+                  icon: 'bar-chart',
+                  title: 'Know what to study next',
+                  copy: 'See your progress and revisit tricky topics as you study.',
+                  note: 'Revisit topics you find difficult',
+                },
+              ] as const
+            ).map(({ icon, title, copy, note }, index) => (
               <article className="public-step" key={title}>
                 <div
                   className={`public-step-art public-step-art--${index + 1}`}
@@ -259,9 +274,7 @@ export default function LandingPage() {
           <div className="public-wrap public-section">
             <div className="public-subject-heading">
               <div>
-                <span className="public-section-label">
-                  Study mode
-                </span>
+                <span className="public-section-label">Study mode</span>
                 <h2 id="subjects-title">
                   Keep your coursework in one place.
                 </h2>
@@ -270,6 +283,13 @@ export default function LandingPage() {
                 Add your course subjects and study materials. Turn lecture
                 notes and reviewers into flashcards and practice questions.
               </p>
+            </div>
+            <div className="public-track-band" aria-label="Coursework subjects">
+              {PHARMACY_PROGRAM.subjects.map((subject) => (
+                <span className="public-track-pill" key={subject}>
+                  {subject}
+                </span>
+              ))}
             </div>
             <div className="public-mode-callout">
               <span>
@@ -291,12 +311,21 @@ export default function LandingPage() {
             <div className="public-subject-heading">
               <div>
                 <span className="public-section-label">Board Exam mode</span>
-                <h2 id="board-title">Prepare across all six PhLE modules.</h2>
+                <h2 id="board-title">
+                  Prepare across all six PhLE modules.
+                </h2>
               </div>
               <p>
                 Review the PRC-weighted pharmacy modules, practice what you
                 know, and use timed mock exams to check your readiness.
               </p>
+            </div>
+            <div className="public-track-band" aria-label="PhLE modules and weights">
+              {PHARMACY_PROGRAM.subjectDetails.map((module) => (
+                <span className="public-track-pill" key={module.moduleCode}>
+                  {module.name} <b>{module.weightPercent}%</b>
+                </span>
+              ))}
             </div>
             <div className="public-board-modules">
               {PHARMACY_PROGRAM.subjectDetails.map((module) => (
@@ -315,6 +344,68 @@ export default function LandingPage() {
               <Link to={registerHref}>
                 Explore Board Exam mode <Icon name="arrow-right" size={16} />
               </Link>
+            </div>
+          </div>
+        </section>
+        <section
+          className="public-readiness"
+          aria-labelledby="readiness-title"
+        >
+          <div className="public-wrap public-section">
+            <div className="public-readiness-grid">
+              <div className="public-readiness-copy">
+                <span className="public-section-label">Progress you can see</span>
+                <h2 id="readiness-title">
+                  Know exactly where you stand.
+                </h2>
+                <p>
+                  Every session feeds a clear picture of your readiness — the
+                  modules you own, the ones that need another pass, and the mock
+                  exam score you’re working toward.
+                </p>
+                <ul className="public-readiness-points">
+                  <li>
+                    <Icon name="check" size={17} /> Module-by-module progress
+                    weighted to the PhLE table of specifications
+                  </li>
+                  <li>
+                    <Icon name="check" size={17} /> Missed questions return as
+                    reviews until they stick
+                  </li>
+                  <li>
+                    <Icon name="check" size={17} /> Timed mock exams that mirror
+                    the real licensure format
+                  </li>
+                </ul>
+                <Link
+                  to={registerHref}
+                  className="public-button public-button--outline"
+                >
+                  Start tracking your progress{' '}
+                  <Icon name="arrow-right" size={17} />
+                </Link>
+              </div>
+              <div
+                className="public-readiness-card"
+                aria-label="Example readiness snapshot"
+              >
+                <div className="public-readiness-card-head">
+                  <strong>PhLE readiness</strong>
+                  <span className="public-readiness-badge">
+                    <Icon name="check" size={12} /> Sample snapshot
+                  </span>
+                </div>
+                {readinessRows.map((row) => (
+                  <div className="public-readiness-row" key={row.label}>
+                    <span>{row.label}</span>
+                    <b>{row.value}</b>
+                  </div>
+                ))}
+                <div className="public-readiness-foot">
+                  <span>Pass mark</span>
+                  <strong>75% · no module below 50%</strong>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -373,9 +464,7 @@ export default function LandingPage() {
               <span className="public-section-label">
                 Frequently asked questions
               </span>
-              <h2>
-                About Pharmora
-              </h2>
+              <h2>About Pharmora</h2>
               <p>One account, two modes, and study tools for pharmacy.</p>
             </div>
             <div className="public-faq-list">
@@ -395,9 +484,7 @@ export default function LandingPage() {
           <span className="public-pill">
             <Icon name="graduation-cap" size={16} /> Study mode + Board Exam mode
           </span>
-          <h2>
-            One account for every stage.
-          </h2>
+          <h2>One account for every stage.</h2>
           <p>
             Study your coursework now, then switch to PhLE preparation when
             you’re ready.

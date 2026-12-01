@@ -551,14 +551,14 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
                 <br />
                 Small steps.
                 <br />
-                Let’s get you there.
+                <em>Let’s get you there.</em>
               </>
             ) : (
               <>
                 A fresh session.
                 <br />A clearer mind.
                 <br />
-                You’ve got this.
+                <em>You’ve got this.</em>
               </>
             )}
           </h2>
@@ -603,6 +603,20 @@ export function AuthLayout({ children }: { children?: ReactNode }) {
               <Icon name="arrow-left" size={15} /> Back to home
             </Link>
             {children || <Outlet />}
+            <ul className="public-auth-inclusions" aria-label="What your account includes">
+              <li>
+                <Icon name="graduation-cap" size={16} /> Study mode for your coursework
+              </li>
+              <li>
+                <Icon name="book-open" size={16} /> Board Exam mode for PhLE
+              </li>
+              <li>
+                <Icon name="folder" size={16} /> Your own uploaded materials
+              </li>
+              <li>
+                <Icon name="sparkles" size={16} /> Dr. Hoot, your AI companion
+              </li>
+            </ul>
             <p className="public-auth-security">
               <Icon name="shield-check" size={15} /> A focused space for BS Pharmacy study
               and PhLE review.
