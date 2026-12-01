@@ -167,6 +167,7 @@ export default function LeaderboardPage() {
           <div className="leaderboard-scoring">
             <span><Icon name="check-circle" size={16} aria-hidden="true" /> +10 for each correct MCQ, identification, or enumeration answer</span>
             <span><Icon name="trophy" size={16} aria-hidden="true" /> +20 for a completed practice set with at least 75% accuracy</span>
+            <span><Icon name="target" size={16} aria-hidden="true" /> Rx Runner: +10 per verified correct answer, plus +5 every 3 consecutive answers. Each question counts once per run.</span>
           </div>
 
           {currentEntry && (
